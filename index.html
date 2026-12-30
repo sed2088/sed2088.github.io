@@ -1,590 +1,843 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="it">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>sed2088 | AI geek & web designer</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=Syncopate:wght@700&display=swap"
-        rel="stylesheet">
-    <style>
-        :root {
-            --bg: #030303;
-            /* Slightly darker */
-            --fg: #e0e0e0;
-            --accent: #ccff00;
-            --secondary: #ff00ff;
-            /* Neon magenta */
-            --danger: #ff3333;
-            --easing: cubic-bezier(0.165, 0.84, 0.44, 1);
-        }
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
 
-        /* --- GRAIN OVERLAY --- */
-        .noise {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 9998;
-            opacity: 0.07;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-        }
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sed2088 | AI geek &amp; web designer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+  <style>
+:root {
+  --ground: #edecf2;
+  --soft: #16151a;
+  color-scheme: light;
+}
 
-        /* --- SCROLL CONTENT WRAPPER --- */
-        #scroll-content {
-            will-change: transform;
-            /* Smooth skewing performance */
-        }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --ground: #0e0d12;
+    --soft: #edecf2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme=dark] {
+  --ground: #0e0d12;
+  --soft: #edecf2;
+  color-scheme: dark;
+}
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            cursor: none;
-        }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-        body {
-            background-color: var(--bg);
-            color: var(--fg);
-            font-family: 'Space Grotesk', sans-serif;
-            overflow-x: hidden;
-            overflow-y: scroll;
-            /* Force vertical scroll */
-        }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--soft);
+  -webkit-font-smoothing: antialiased;
+}
 
-        /* --- CURSOR --- */
-        #cursor {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 20px;
-            height: 20px;
-            background: var(--accent);
-            border-radius: 50%;
-            pointer-events: none;
-            mix-blend-mode: difference;
-            z-index: 9999;
-            transform: translate(-50%, -50%);
-            transition: width 0.3s var(--easing), height 0.3s var(--easing), transform 0.05s linear;
-        }
+.qpc-glass-marquee {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  column-gap: 0.3em;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--soft);
+  font-family: "Anton", Impact, sans-serif;
+  font-size: clamp(8rem, min(46vh, 62vw), 34rem);
+  line-height: 1;
+  user-select: none;
+  transition: background-color 0.4s, color 0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qpc-glass-marquee {
+    transition: none;
+  }
+}
+.qpc-glass-marquee > ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3em;
+  margin: 0;
+  padding: 0 1rem;
+  font-size: clamp(2.5rem, 12vw, 10rem);
+  list-style: none;
+}
+.qpc-glass-marquee.is-ready > ul {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.qpc-glass-marquee__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 
-        #cursor.magnet {
-            width: 90px;
-            height: 90px;
-            background: transparent;
-            border: 1px solid var(--accent);
-            backdrop-filter: blur(0px);
-            /* Performance fix */
-        }
+.qpc-tema {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 100%;
+  background: none;
+  color: var(--soft);
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+.qpc-tema:hover, .qpc-tema:focus-visible {
+  opacity: 1;
+}
+.qpc-tema svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.qpc-tema__sole, .qpc-tema__luna {
+  transform-origin: 12px 12px;
+  transition: opacity 0.4s, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.qpc-tema__luna {
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.6);
+}
+.qpc-tema[aria-checked=true] .qpc-tema__sole {
+  opacity: 0;
+  transform: rotate(45deg) scale(0.6);
+}
+.qpc-tema[aria-checked=true] .qpc-tema__luna {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qpc-tema__sole, .qpc-tema__luna {
+    transition: none;
+  }
+}
 
-        #cursor.magnet::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 10px;
-            height: 10px;
-            background: var(--accent);
-            border-radius: 50%;
-        }
 
-        /* --- NAVBAR --- */
-        .brutal-nav {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            padding: 3rem 4rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            z-index: 100;
-            transition:
-                padding 0.7s var(--easing),
-                top 0.7s var(--easing),
-                width 0.7s var(--easing),
-                background 0.5s var(--easing),
-                border-radius 0.7s var(--easing);
-            mix-blend-mode: exclusion;
-            transform-style: preserve-3d;
-            perspective: 1200px;
-        }
-
-        .brutal-nav.scrolled {
-            top: 1.5rem;
-            padding: 0.8rem 2rem;
-            width: auto;
-            min-width: 500px;
-            /* Consistent width */
-            left: 50%;
-            transform: translateX(-50%);
-            /* JS handles the rest */
-            background: rgba(10, 10, 10, 0.85);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 12px;
-            /* Less rounded, more brutal tech */
-            mix-blend-mode: normal;
-            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
-        }
-
-        /* Logo Glitch */
-        .nav-logo {
-            font-family: 'Syncopate', sans-serif;
-            font-weight: 800;
-            font-size: 2rem;
-            letter-spacing: -2px;
-            color: #fff;
-            user-select: none;
-            position: relative;
-        }
-
-        .nav-logo:hover {
-            animation: glitch-anim 0.3s infinite;
-        }
-
-        .nav-logo::before,
-        .nav-logo::after {
-            content: "ALERAK";
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: var(--bg);
-            opacity: 0.8;
-            display: none;
-        }
-
-        .nav-logo:hover::before,
-        .nav-logo:hover::after {
-            display: block;
-        }
-
-        .nav-logo:hover::before {
-            color: var(--secondary);
-            z-index: -1;
-            transform: translate(-2px, -2px);
-            clip-path: polygon(0 0, 100% 0, 100% 45%, 0 45%);
-            animation: glitch-anim-2 0.5s infinite linear alternate-reverse;
-        }
-
-        .nav-logo:hover::after {
-            color: var(--accent);
-            z-index: -2;
-            transform: translate(2px, 2px);
-            clip-path: polygon(0 55%, 100% 55%, 100% 100%, 0 100%);
-            animation: glitch-anim-2 0.5s infinite linear alternate-reverse;
-        }
-
-        @keyframes glitch-anim {
-            0% { transform: translate(0); }
-            20% { transform: translate(-2px, 2px); }
-            40% { transform: translate(-2px, -2px); }
-            60% { transform: translate(2px, 2px); }
-            80% { transform: translate(2px, -2px); }
-            100% { transform: translate(0); }
-        }
-
-        /* Nav Items */
-        .nav-menu {
-            display: flex;
-            gap: 3rem;
-            list-style: none;
-            align-items: center;
-        }
-
-        .nav-link {
-            position: relative;
-            font-weight: 500;
-            font-size: 0.95rem;
-            text-decoration: none;
-            color: #fff;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            padding: 10px;
-        }
-
-        .nav-link::before {
-            content: '>';
-            position: absolute;
-            left: -10px;
-            opacity: 0;
-            transition: all 0.2s;
-            color: var(--accent);
-        }
-
-        .nav-link:hover::before {
-            opacity: 1;
-            left: 0;
-        }
-
-        .nav-link:hover {
-            padding-left: 15px;
-        }
-
-        /* CTA Button */
-        .cta-btn {
-            position: relative;
-            padding: 0.8rem 2rem;
-            background: #fff;
-            color: #000;
-            font-weight: 700;
-            border: 1px solid transparent;
-            text-transform: uppercase;
-            font-family: 'Space Grotesk';
-            font-size: 0.9rem;
-            /* Smaller text */
-            letter-spacing: 1px;
-            cursor: pointer;
-            overflow: hidden;
-            transition: all 0.3s;
-        }
-
-        .cta-btn::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: var(--accent);
-            transform: translateX(-101%);
-            transition: transform 0.4s cubic-bezier(0.7, 0, 0.3, 1);
-            z-index: 1;
-        }
-
-        .cta-btn span {
-            position: relative;
-            z-index: 2;
-            transition: color 0.3s;
-        }
-
-        .cta-btn:hover span {
-            color: #000;
-        }
-
-        .cta-btn:hover::after {
-            transform: translateX(0);
-        }
-
-        .brutal-nav.scrolled .cta-btn {
-            padding: 0.6rem 1.5rem;
-        }
-
-        /* --- HERO --- */
-        .hero {
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            position: relative;
-            text-align: center;
-            /* perspective: 1000px; - Removed to fix skew conflict */
-        }
-
-        .hero-title-container {
-            perspective: 1000px;
-            transform-style: preserve-3d;
-        }
-
-        .hero h1 {
-            font-family: 'Syncopate', sans-serif;
-            font-size: 13vw;
-            line-height: 0.8;
-            text-transform: uppercase;
-            font-weight: 800;
-            color: transparent;
-            -webkit-text-stroke: 2px var(--fg);
-            position: relative;
-            z-index: 10;
-            mix-blend-mode: color-dodge;
-            transform: translateZ(50px);
-            /* 3D pop */
-        }
-
-        .hero h1 .word {
-            display: inline-block;
-        }
-
-        .hero h1 .char {
-            display: inline-block;
-            transition: color 0.2s, transform 0.2s;
-        }
-
-        .hero h1:hover .char {
-            color: var(--accent);
-            -webkit-text-stroke: 0px;
-            transform: translateZ(20px);
-        }
-
-        /* Running Text Tape */
-        .tape-wrapper {
-            position: absolute;
-            bottom: 5vh;
-            left: -10%;
-            width: 120%;
-            background: var(--accent);
-            color: #000;
-            transform: rotate(-2deg);
-            padding: 10px 0;
-            border-top: 3px solid #000;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-        }
-
-        .tape-text {
-            font-family: 'Syncopate';
-            font-size: 2rem;
-            font-weight: 800;
-            white-space: nowrap;
-            animation: tapeScroll 10s linear infinite;
-        }
-
-        @keyframes tapeScroll {
-            to {
-                transform: translateX(-50%);
-            }
-        }
-
-        /* --- CONTENT SECTIONS --- */
-        .section-dark {
-            min-height: 80vh;
-            background: #080808;
-            display: flex;
-            align-items: center;
-            padding: 10vw;
-            border-top: 1px solid #222;
-        }
-
-        .big-text {
-            font-size: 5vw;
-            line-height: 1.1;
-            font-weight: 300;
-            color: #444;
-        }
-
-        .big-text span {
-            color: #fff;
-            font-weight: 700;
-        }
-    </style>
+</style>
+  
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    Object.assign(window, { THREE, GLTFLoader });
+  </script>
 </head>
-
 <body>
-    <div class="noise"></div>
-    <div id="cursor"></div>
 
-    <nav class="brutal-nav">
-        <a href="https://sed2088.github.io" class="nav-logo magnetic" style="text-decoration: none;">sed2088</a>
-        <ul class="nav-menu">
-            <li><a href="https://www.vohuapp.ir" class="nav-link magnetic" data-text="MY AI">MY AI</a></li>
-            <li><a href="https://codepen.io/sed2088" class="nav-link magnetic" data-text="CODEPEN">CODEPEN</a></li>
-            <li><a href="https://t.me/sed2088" class="nav-link magnetic" data-text="LET'S TALK">LET'S TALK</a></li>
-        </ul>
-        <a href="https://x.com/sed2088" target="_blank" rel="noopener noreferrer">
-        <button class="cta-btn magnetic"><span>Follow me on 𝕏</span></button>
-            </a>
-    </nav>
+  <section class="qpc-glass-marquee" aria-label="Glassmorphism">
+    <ul>
+      <li>KING IS HERE</li>
+    </ul>
+  </section>
+  
+  <button class="qpc-tema" type="button" role="switch" aria-checked="false" aria-label="Passa al tema scuro">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <g class="qpc-tema__sole">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>
+      </g>
+      <path class="qpc-tema__luna" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>
+    </svg>
+  </button>
+  
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      QPC.glassMarquee({
+        source: 'https://cdn.jsdelivr.net/gh/quartopianodesign/qpc-glass-marquee@main/src/modelli/cavallo.glb',     // oggetto 3D (.glb o .gltf)
+        rotation: { x: 0, y: -25, z: 8 },  // rotazione dell'oggetto, in gradi
+        scale: 0.6,                        // grandezza dell'oggetto
+        spin: 15,                          // autorotazione, in gradi al secondo (0 = ferma)
+        textPosition: 'behind',             // testo davanti ('front') o dietro ('behind') all'oggetto
+        refraction: 0.35,                  // quanto il vetro sposta il testo
+        blur: 0.05,                           // 0 limpido, 1 satinato
+        aberration: 0.4,                   // separazione dei colori ai bordi
+        zRadius: 0.5,                      // profondità della curvatura: 0 segue i dettagli, 1 tutto il volume
+        speed: 80,                         // scorrimento, in px al secondo
+        tilt: 6                            // inclinazione verso il puntatore, in gradi (0 = ferma)
+      });
+    });
+  </script>
 
-    <div id="scroll-content">
-        <section class="hero">
-            <div class="hero-title-container">
-                <h1>
-                    <div class="word">Web & AI</div><br>
-                    <div class="word">Geek</div>
-                </h1>
-            </div>
+  <script>
+/******/ (() => { // webpackBootstrap
+/******/ 	"use strict";
 
-            <div class="tape-wrapper">
-                <div class="tape-text">
-                    WEB DEVELOPER ✦ WEB DESIGNER ✦ AI DEVELOPER ✦ SEO GEEK ✦ AI GEEK ✦
-                    GRAPHIC ARTIST ✦
-                </div>
-            </div>
-        </section>
+;// ./src/js/modules/glass-marquee.js
+/**
+ * QPC Glass Marquee — un testo scorre davanti o dietro a un oggetto 3D di
+ * vetro, e dove lo incontra si piega sulle sue curve.
+ *
+ * Markup atteso (il testo resta leggibile anche senza JS):
+ *   <section class="qpc-glass-marquee">
+ *     <ul><li>KING IS HERE</li></ul>
+ *   </section>
+ *
+ * Uno shader non può leggere il testo HTML: il marquee viene ridisegnato su
+ * un canvas 2D, che diventa una texture ripetuta all'infinito in orizzontale.
+ * Font, corpo, spazi e colori si leggono dal CSS; la lista resta nella pagina
+ * per gli screen reader.
+ *
+ * Ogni fotogramma ha tre passaggi:
+ *   1. le normali del retro e del fronte dell'oggetto;
+ *   2. il suo volume: le normali del fronte, sfocate;
+ *   3. il testo piatto a tutto schermo e, sopra, il vetro, che rilegge la
+ *      texture del testo spostata dal volume (testo davanti) o dalle due
+ *      superfici (testo dietro).
+ *
+ * THREE e GLTFLoader sono globali: dalla CDN su CodePen, iniettati da
+ * webpack nella build del sito.
+ */
 
-        <section class="section-dark">
-            <p class="big-text">
-                WE USE OUR KNOWLEDGE IN <span>AI</span> TO MAKE THE SITE <span>SMART</span> AND <span>UP-TO-DATE</span> TO DELIVER OUR BEST PERFORMANCE IN ALL AREAS.
-            </p>
-        </section>
+// testo dietro: il vetro è sempre un po' satinato, e blur parte da qui
+const VELO = 0.14;
 
-        <section class="section-dark" style="justify-content: flex-end; text-align: right;">
-            <p class="big-text">
-                BE YOUR BEST SELF<br>
-                <span>WITH US</span>
-            </p>
-        </section>
+// testo e vetro leggono il marquee con la stessa funzione: combaciano sempre
+const TESTO = /* glsl */`
+  uniform sampler2D uTesto;
+  uniform vec2 uRis;      // canvas, in px fisici
+  uniform vec2 uTile;     // una ripetizione del testo, in px fisici
+  uniform float uScorri;  // avanzamento, in px fisici
+  uniform vec3 uFondo;
+  uniform vec3 uInk;
 
-        <footer
-            style="height: 40vh; background: var(--fg); color: var(--bg); display: flex; align-items: center; justify-content: center; flex-direction: column;">
-            <h2 style="font-family: 'Syncopate'; font-size: 3rem; margin-bottom:1rem;"><a
-                    href="https://www.alerak.studio" style="color: inherit; text-decoration: none;">sed2088</a></h2>
-            <p>© 2026</p>
-        </footer>
-    </div>
+  // dal punto p (px dal centro) alle coordinate della texture
+  vec2 uv(vec2 p) { return vec2((p.x + uScorri) / uTile.x, p.y / uTile.y + .5); }
 
-    <script>
-        // --- TEXT SPLITTING ---
-        // Manually split hero text for animation control
-        const words = document.querySelectorAll('.hero h1 .word');
-        words.forEach(word => {
-            const text = word.innerText;
-            word.innerHTML = '';
-            text.split('').forEach(char => {
-                const span = document.createElement('span');
-                span.classList.add('char');
-                span.innerText = char;
-                word.appendChild(span);
-            });
-        });
+  // quanto testo c'è in p. Si legge l'alpha: il bordo sfumato delle lettere
+  // sta lì, il bianco è pieno
+  float testo(vec2 p) { return texture(uTesto, uv(p)).a; }
+`;
 
-        // --- MAGNET & CURSOR ---
-        const cursor = document.getElementById('cursor');
-        const magneticElements = document.querySelectorAll('.magnetic');
+const FONDO_VERT = /* glsl */`
+  void main() { gl_Position = vec4(position.xy, 1., 1.); }
+`;
 
-        let mouseX = 0, mouseY = 0;
-        let cursorX = 0, cursorY = 0;
+// fuori dal vetro il testo è un po' spento: dentro si accende
+const FONDO_FRAG = /* glsl */`
+  ${TESTO}
+  void main() {
+    float t = testo(gl_FragCoord.xy - uRis * .5);
+    gl_FragColor = vec4(mix(uFondo, uInk, t * .84), 1.);
+  }
+`;
 
-        window.addEventListener('mousemove', e => {
-            mouseX = e.clientX;
-            mouseY = e.clientY;
-        });
+const VETRO_VERT = /* glsl */`
+  varying vec3 vNormale;
+  varying vec3 vPos;
+  void main() {
+    vec4 p = modelViewMatrix * vec4(position, 1.);
+    vNormale = normalMatrix * normal;
+    vPos = p.xyz;
+    gl_Position = projectionMatrix * p;
+  }
+`;
 
-        function lerp(start, end, factor) {
-            return start + (end - start) * factor;
-        }
+const NORMALI_FRAG = /* glsl */`
+  varying vec3 vNormale;
+  void main() { gl_FragColor = vec4(normalize(vNormale), 1.); }
+`;
 
-        function animateCursor() {
-            cursorX = lerp(cursorX, mouseX, 0.15);
-            cursorY = lerp(cursorY, mouseY, 0.15);
-            cursor.style.transform = `translate(${cursorX}px, ${cursorY}px) translate(-50%, -50%)`;
-            requestAnimationFrame(animateCursor);
-        }
-        animateCursor();
+// il volume dell'oggetto: le normali del fronte sfocate. Il dettaglio sparisce
+// e resta una curva continua da un bordo all'altro, anche dove la superficie
+// è piatta. Z-Radius è il raggio: più è grande, più la forma sembra gonfia
+const VOLUME_FRAG = /* glsl */`
+  uniform sampler2D uFronte;
+  uniform vec2 uRis;
+  uniform float uLato;
+  uniform float uZRadius;
+  const int CAMPIONI = 48;
 
-        magneticElements.forEach(el => {
-            el.addEventListener('mousemove', (e) => {
-                const rect = el.getBoundingClientRect();
-                const centerX = rect.left + rect.width / 2;
-                const centerY = rect.top + rect.height / 2;
-                const dist = 0.5; // Magnetic strength
+  void main() {
+    ivec2 px = textureSize(uFronte, 0);
+    vec2 p = gl_FragCoord.xy / vec2(px);
+    float raggio = mix(.02, .2, uZRadius) * uLato;
+    float lod = log2(max(1., raggio * .3 * float(px.y) / uRis.y));
+    vec4 somma = vec4(0.);
+    float pesi = 0.;
+    for (int i = 0; i < CAMPIONI; i++) {
+      float a = float(i) * 2.39996;
+      float r = sqrt((float(i) + .5) / float(CAMPIONI));
+      float peso = exp(-3. * r * r);
+      somma += peso * textureLod(uFronte, p + vec2(cos(a), sin(a)) * r * raggio / uRis, lod);
+      pesi += peso;
+    }
+    gl_FragColor = somma / pesi;
+  }
+`;
 
-                const moveX = (e.clientX - centerX) * dist;
-                const moveY = (e.clientY - centerY) * dist;
+const VETRO_FRAG = /* glsl */`
+  ${TESTO}
+  uniform sampler2D uRetro;
+  uniform sampler2D uVolume;
+  uniform float uLato;    // altezza dell'oggetto, in px fisici: l'effetto scala con lui
+  uniform float uRifrazione;
+  uniform float uBlur;
+  uniform float uAberrazione;
+  uniform float uZRadius;
+  uniform float uDavanti; // 1 testo davanti all'oggetto, 0 dietro
+  uniform float uVisibile;
+  varying vec3 vNormale;
+  varying vec3 vPos;
 
-                el.style.transform = `translate(${moveX}px, ${moveY}px)`;
-                cursor.classList.add('magnet');
-            });
+  const float IOR = 1.45;
+  const int CAMPIONI = 24;
 
-            el.addEventListener('mouseleave', () => {
-                el.style.transform = 'translate(0, 0)';
-                cursor.classList.remove('magnet');
-            });
-        });
+  // pannello luminoso di uno studio fotografico: direzione, apertura, bordo
+  float pannello(vec3 d, vec3 dir, float apertura, float bordo) {
+    return smoothstep(apertura - bordo, apertura + bordo, dot(d, normalize(dir)));
+  }
 
-        // --- NAVBAR STATE & 3D TILT ---
-        const nav = document.querySelector('.brutal-nav');
-        let isScrolled = false;
+  // le luci che il vetro riflette: due laterali, una dall'alto, due dietro
+  float studio(vec3 d) {
+    float l = pannello(d, vec3(-1., .35, .35), .88, .04);
+    l += .8 * pannello(d, vec3(1., .25, 0.), .9, .04);
+    l += .9 * pannello(d, vec3(.15, 1., .2), .9, .05);
+    l += .9 * pannello(d, vec3(-.7, .2, -1.), .93, .03);
+    l += .7 * pannello(d, vec3(.8, -.1, -1.), .93, .03);
+    l += .1 * smoothstep(-.2, 1., d.y);
+    return l;
+  }
 
-        window.addEventListener('scroll', () => {
-            if (window.scrollY > 100) {
-                if (!isScrolled) {
-                    nav.classList.add('scrolled');
-                    isScrolled = true;
-                }
-            } else {
-                if (isScrolled) {
-                    nav.classList.remove('scrolled');
-                    nav.style.transform = '';
-                    isScrolled = false;
-                }
-            }
-        });
+  // testo dietro: la pendenza diventa spostamento. Z-Radius è l'esponente: basso, piegano
+  // solo i bordi e il centro resta piatto; alto, piega tutto il volume
+  vec2 curva(vec3 n) {
+    float r = length(n.xy);
+    return n.xy * pow(max(r, 1e-4), mix(5., 0., uZRadius));
+  }
 
-        document.addEventListener('mousemove', (e) => {
-            if (!isScrolled) return;
-            const cx = window.innerWidth / 2;
-            const cy = 100; // Pivot near top
+  void main() {
+    vec3 v = normalize(-vPos);
+    vec3 n = normalize(vNormale);
+    vec4 b = texture(uRetro, gl_FragCoord.xy / uRis);
+    vec3 nb = b.a > .5 ? normalize(b.xyz) : vec3(n.xy, -n.z);
 
-            // Subtle tilt
-            const rx = (e.clientY - cy) * 0.02;
-            const ry = (e.clientX - cx) * 0.02;
+    // --- il testo, piegato dalle curve del vetro
+    vec2 p = gl_FragCoord.xy - uRis * .5;
+    // dietro: la luce attraversa tutte e due le superfici
+    vec2 dietro = curva(n) + curva(nb) * .5;
+    // davanti: il testo avvolge il volume. Verso il contorno torna dritto,
+    // così le lettere continuano fuori dall'oggetto senza spezzarsi
+    vec2 davanti = texture(uVolume, gl_FragCoord.xy / uRis).xy * smoothstep(0., .6, n.z) * .7;
+    vec2 piega = mix(dietro, davanti, uDavanti) * uRifrazione * uLato * .6;
+    // ogni colore ha il suo indice: rosso piega meno, blu di più. Davanti lo
+    // spostamento è più piccolo, e le frange vanno aperte di più
+    vec3 k = 1. + vec3(-1., 0., 1.) * uAberrazione * mix(.25, .5, uDavanti);
 
-            // Constrain
-            const clamp = (num, min, max) => Math.min(Math.max(num, min), max);
+    vec3 t = vec3(0.);
+    if (uBlur > 0.) {
+      // vetro satinato: campioni a spirale, ruotati a ogni pixel
+      float giro = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+      float raggio = uBlur * uLato * .08;
+      // mipmap grande quanto la distanza fra i campioni. Scelta a mano: con la
+      // rotazione casuale la GPU la sbaglierebbe, e il vetro diventa sabbia
+      float lod = log2(max(1., raggio * .4));
+      for (int i = 0; i < CAMPIONI; i++) {
+        float a = float(i) * 2.39996 + giro;
+        vec2 s = vec2(cos(a), sin(a)) * sqrt((float(i) + .5) / float(CAMPIONI)) * raggio;
+        for (int c = 0; c < 3; c++) t[c] += textureLod(uTesto, uv(p - piega * k[c] + s), lod).a;
+      }
+      t /= float(CAMPIONI);
+    } else {
+      for (int c = 0; c < 3; c++) t[c] = testo(p - piega * k[c]);
+    }
 
-            nav.style.transform = `translateX(-50%) perspective(1000px) rotateX(${-clamp(rx, -10, 10)}deg) rotateY(${clamp(ry, -10, 10)}deg)`;
-        });
+    // --- luci: il riflesso sul fronte e quello che rimbalza dentro
+    float radente = pow(1. - clamp(dot(n, v), 0., 1.), 3.);
+    float fuori = studio(reflect(-v, n)) * (.3 + .7 * radente) + .3 * radente;
+    vec3 dentro = refract(-v, n, 1. / IOR);
+    vec3 esce = refract(dentro, -nb, IOR);
+    if (dot(esce, esce) < .01) esce = reflect(dentro, -nb); // riflessione totale
+    float interno = studio(esce) * .28;
 
-        // --- SCROLL VELOCITY SKEW ---
-        const content = document.getElementById('scroll-content');
-        let currentScroll = 0;
-        let targetScroll = 0;
-        let skew = 0;
+    // su fondo chiaro la luce non si vede: il vetro si legge dalle ombre
+    float chiaro = dot(uFondo, vec3(.299, .587, .114));
+    float ombra = 1. - chiaro * clamp(1.2 * radente + interno, 0., .75);
+    vec3 luce = vec3(.93, .96, 1.) * (fuori * (1. - .6 * chiaro) + interno * (1. - chiaro));
 
-        // Note: For native scroll skewing, we just monitor scroll speed
-        // We aren't hijacking scroll here (keeping it native for UX), just adding effect
-        let lastScrollTop = 0;
+    // dietro il vetro sta sopra: smorza il testo e ci riflette le luci.
+    // Davanti è il testo che copre il vetro, luci comprese
+    vec3 sotto = mix(uFondo, uInk, t * .6) * ombra + luce;
+    vec3 sopra = mix(uFondo * ombra + luce, uInk, t);
+    vec3 colore = mix(sotto, sopra, uDavanti);
 
-        function scrollLoop() {
-            const scrollTop = window.scrollY;
-            const velocity = scrollTop - lastScrollTop;
-            lastScrollTop = scrollTop;
+    gl_FragColor = vec4(colore, uVisibile);
+  }
+`;
 
-            // Smooth skew approach
-            // Target skew is based on velocity
-            // We clamp it to avoid too much distortion
-            const maxSkew = 5.0;
-            const speed = Math.min(Math.max(velocity * 0.1, -maxSkew), maxSkew);
+/**
+ * Monta il marquee
+ * @param {Object} opts
+ * @param {string} opts.source - oggetto 3D, .glb o .gltf (senza compressione Draco)
+ * @param {{ x?: number, y?: number, z?: number }} [opts.rotation] - in gradi:
+ *   y gira l'oggetto su sé stesso, x lo inclina in avanti, z di lato
+ * @param {number} [opts.scale=1] - grandezza dell'oggetto: con 1 riempie l'86%
+ *   dello spazio
+ * @param {number} [opts.spin=0] - autorotazione, in gradi al secondo; negativa
+ *   gira al contrario, 0 è ferma
+ * @param {'front'|'behind'} [opts.textPosition='front'] - front: il testo avvolge
+ *   l'oggetto e lo copre; behind: si vede attraverso il
+ *   vetro, leggermente satinato
+ * @param {number} [opts.refraction=0.35] - quanto il vetro sposta il testo
+ * @param {number} [opts.blur=0] - Blur Amount: 0 limpido, 1 satinato;
+ *   con il testo dietro si somma al velo che c'è già
+ * @param {number} [opts.aberration=0.4] - separazione dei colori ai bordi
+ * @param {number} [opts.zRadius=0.5] - profondità della curvatura. Davanti: con
+ *   0 il testo segue ogni rilievo, con 1 avvolge il volume intero. Dietro: con
+ *   0 piegano solo i bordi, con 1 tutta la superficie
+ * @param {number} [opts.speed=80] - scorrimento, in px al secondo
+ * @param {number} [opts.tilt=6] - inclinazione massima verso il puntatore, in
+ *   gradi; 0 la spegne
+ * @param {Element} [opts.el] - .qpc-glass-marquee (default: il primo della pagina)
+ * @returns {Element} el; i parametri si cambiano dal vivo con
+ *   el.qpcGlassMarquee.set({ blur: .5 })
+ */
+function createGlassMarquee({
+  source,
+  rotation = {},
+  scale = 1,
+  spin = 0,
+  textPosition = 'front',
+  refraction = 0.35,
+  blur = 0,
+  aberration = 0.4,
+  zRadius = 0.5,
+  speed = 80,
+  tilt = 6,
+  el,
+} = {}) {
+  if (!el) mos('.qpc-glass-marquee', m => { el ||= m; }); // il primo della pagina
 
-            // Lerp current skew to target speed
-            skew = lerp(skew, speed, 0.1);
+  const opts = { rotation, scale, spin, textPosition, refraction, blur, aberration, zRadius, speed, tilt };
+  const names = [];
+  mos('li', li => { const name = li.textContent.trim(); if (name) names.push(name); }, el);
 
-            // round to avoid blurry pixel issues if needed, but smooth is better for transform
-            if (Math.abs(skew) > 0.01) {
-                content.style.transform = `skewY(${skew}deg)`;
-            } else {
-                content.style.transform = `skewY(0deg)`;
-            }
+  const rm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const css = getComputedStyle(el); // vivo: segue tema e media query
 
-            requestAnimationFrame(scrollLoop);
-        }
-        scrollLoop();
+  // ------------------------------------------------------------ scena
 
-        // --- HACKER TEXT RE-INIT ---
-        const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.autoClear = false;
+  const canvas = renderer.domElement;
+  canvas.className = 'qpc-glass-marquee__canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  el.append(canvas);
 
-        document.querySelectorAll('[data-text]').forEach(link => {
-            link.addEventListener('mouseenter', event => {
-                let iter = 0;
-                const original = event.target.dataset.text;
-                clearInterval(event.target.interval);
+  const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 100);
+  const retro = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  // il volume è sfocato: basta un quarto della risoluzione
+  const fronte = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+  });
+  const volume = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const carta = document.createElement('canvas'); // dove si disegna il testo
 
-                event.target.interval = setInterval(() => {
-                    event.target.innerText = original.split("")
-                        .map((l, i) => {
-                            if (i < iter) return original[i];
-                            return alpha[Math.floor(Math.random() * 26)]
-                        })
-                        .join("");
+  // un solo oggetto di uniform per tutti i materiali
+  const uniforms = {
+    uTesto: { value: null },
+    uRetro: { value: retro.texture },
+    uFronte: { value: fronte.texture },
+    uVolume: { value: volume.texture },
+    uRis: { value: new THREE.Vector2() },
+    uLato: { value: 1 },
+    uTile: { value: new THREE.Vector2(1, 1) },
+    uScorri: { value: 0 },
+    uFondo: { value: new THREE.Vector3() },
+    uInk: { value: new THREE.Vector3() },
+    uRifrazione: { value: 0 },
+    uBlur: { value: 0 },
+    uAberrazione: { value: 0 },
+    uZRadius: { value: 0 },
+    uDavanti: { value: 1 },
+    uVisibile: { value: 0 },
+  };
 
-                    if (iter >= original.length) clearInterval(event.target.interval);
-                    iter += 1 / 3;
-                }, 30);
-            });
-            link.addEventListener('mouseleave', e => {
-                clearInterval(e.target.interval);
-                e.target.innerText = e.target.dataset.text;
-            });
-        });
-    </script>
+  const fondo = new THREE.Scene();
+  const piano = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms, vertexShader: FONDO_VERT, fragmentShader: FONDO_FRAG, depthTest: false, depthWrite: false,
+  }));
+  piano.frustumCulled = false;
+  fondo.add(piano);
+
+  const matSfoca = new THREE.ShaderMaterial({
+    uniforms, vertexShader: FONDO_VERT, fragmentShader: VOLUME_FRAG, depthTest: false, depthWrite: false,
+  });
+  const matFondo = piano.material;
+  const matFronte = new THREE.ShaderMaterial({ vertexShader: VETRO_VERT, fragmentShader: NORMALI_FRAG });
+  const matRetro = new THREE.ShaderMaterial({
+    vertexShader: VETRO_VERT, fragmentShader: NORMALI_FRAG, side: THREE.BackSide,
+  });
+  const matVetro = new THREE.ShaderMaterial({
+    uniforms, vertexShader: VETRO_VERT, fragmentShader: VETRO_FRAG, transparent: true,
+  });
+
+  // mira segue il puntatore, oggetto ha la rotazione dell'API
+  const vetro = new THREE.Scene();
+  const mira = new THREE.Group();
+  const oggetto = new THREE.Group();
+  oggetto.rotation.order = 'ZXY'; // prima gira su sé stesso, poi si inclina
+  vetro.add(mira.add(oggetto));
+
+  let raf = 0;   // 0 = fermo
+  let largo = 1; // ingombro in larghezza dell'oggetto, che è alto 1
+
+  // ------------------------------------------------------------ testo
+
+  // una ripetizione: tutti i nomi, ognuno seguito dallo spazio
+  function scrivi() {
+    const dpr = renderer.getPixelRatio();
+    const corpo = parseFloat(css.fontSize);
+    const gap = parseFloat(css.columnGap) || 0;
+    const font = `${css.fontWeight} ${corpo}px ${css.fontFamily}`;
+    const c = carta.getContext('2d');
+
+    c.font = font;
+    const misure = names.map(name => c.measureText(name));
+    const w = misure.reduce((x, m) => x + m.width + gap, 0);
+    const su = Math.max(...misure.map(m => m.actualBoundingBoxAscent));
+    const giu = Math.max(...misure.map(m => m.actualBoundingBoxDescent));
+    const h = (su + giu) * 1.2; // margine: il bordo della texture resta vuoto
+
+    // liste lunghe: la texture si rimpicciolisce per stare nei limiti della GPU
+    const max = Math.min(renderer.capabilities.maxTextureSize, 8192);
+    const s = Math.min(dpr, max / w, max / h);
+    carta.width = Math.ceil(w * s);
+    carta.height = Math.ceil(h * s);
+
+    c.scale(carta.width / w, carta.height / h);
+    c.font = font;
+    c.fillStyle = '#fff';
+    let x = gap / 2;
+    names.forEach((name, i) => {
+      c.fillText(name, x, h / 2 + (su - giu) / 2);
+      x += misure[i].width + gap;
+    });
+
+    // misure nuove, texture nuova: in WebGL2 la sua dimensione è fissa
+    uniforms.uTesto.value?.dispose();
+    const tex = new THREE.CanvasTexture(carta);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    uniforms.uTesto.value = tex;
+    uniforms.uTile.value.set(w * dpr, h * dpr);
+
+    // prima di partire, e da fermo, il primo nome sta al centro
+    if (!raf) uniforms.uScorri.value = (misure[0].width + gap) / 2 * dpr;
+  }
+
+  // ------------------------------------------------------------ misure e colori
+
+  function misura() {
+    const { clientWidth: w, clientHeight: h } = el;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h, false);
+    renderer.getDrawingBufferSize(uniforms.uRis.value);
+    const { x, y } = uniforms.uRis.value;
+    retro.setSize(x, y);
+    [fronte, volume].forEach(t => t.setSize(Math.ceil(x / 4), Math.ceil(y / 4)));
+
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    scrivi();
+    disegna();
+  }
+
+  // dal CSS a ogni fotogramma: la dissolvenza del tema arriva da sola
+  function colore(uniform, valore) {
+    const [r, g, b] = valore.match(/[\d.]+/g).map(Number);
+    uniform.value.set(r / 255, g / 255, b / 255);
+  }
+
+  // ------------------------------------------------------------ fotogramma
+
+  const punta = { x: 0, y: 0 };
+  let prima = 0;
+  let giro = 0; // autorotazione accumulata, in gradi
+
+  // una scena su una texture, o sullo schermo se dove è null
+  function passa(scena, dove, materiale = null) {
+    scena.overrideMaterial = materiale;
+    renderer.setRenderTarget(dove);
+    renderer.clear();
+    renderer.render(scena, camera);
+    scena.overrideMaterial = null;
+  }
+
+  function disegna() {
+    const { rotation: r } = opts;
+    const rad = THREE.MathUtils.degToRad;
+    oggetto.rotation.set(rad(r.x || 0), rad((r.y || 0) + giro), rad(r.z || 0));
+
+    // l'oggetto riempie l'86% dell'altezza, o della larghezza se non ci sta;
+    // per ingrandirlo si avvicina la camera
+    const lato = Math.min(1, camera.aspect / largo) * 0.86 * Math.max(opts.scale, 0.05);
+    camera.position.z = 1 / lato / (2 * Math.tan(rad(camera.fov / 2)));
+    uniforms.uLato.value = lato * uniforms.uRis.value.y;
+
+    const dietro = opts.textPosition === 'behind';
+    uniforms.uDavanti.value = dietro ? 0 : 1;
+    uniforms.uBlur.value = dietro ? VELO + opts.blur * (1 - VELO) : opts.blur;
+    uniforms.uRifrazione.value = opts.refraction;
+    uniforms.uAberrazione.value = opts.aberration;
+    uniforms.uZRadius.value = opts.zRadius;
+    colore(uniforms.uFondo, css.backgroundColor);
+    colore(uniforms.uInk, css.color);
+
+    renderer.setClearColor(0x000000, 0);
+    passa(vetro, retro, matRetro);
+    passa(vetro, fronte, matFronte);
+    piano.material = matSfoca;
+    passa(fondo, volume);
+    piano.material = matFondo;
+    passa(fondo, null);
+    renderer.render(vetro, camera);
+  }
+
+  function passo(ora) {
+    raf = requestAnimationFrame(passo);
+    const dt = Math.min((ora - prima) / 1000, 0.1); // dopo una pausa non salta
+    prima = ora;
+
+    const tile = uniforms.uTile.value.x;
+    uniforms.uScorri.value = (uniforms.uScorri.value + opts.speed * renderer.getPixelRatio() * dt) % tile;
+
+    giro = (giro + opts.spin * dt) % 360;
+
+    const verso = 1 - Math.exp(-dt * 4); // stesso ritardo a 60 e a 120 Hz
+    const max = THREE.MathUtils.degToRad(opts.tilt);
+    mira.rotation.y += (punta.x * max - mira.rotation.y) * verso;
+    mira.rotation.x += (punta.y * max - mira.rotation.x) * verso;
+
+    if (oggetto.children.length) uniforms.uVisibile.value = Math.min(1, uniforms.uVisibile.value + dt * 2);
+    disegna();
+  }
+
+  // gira solo se si vede; con «riduci animazioni» un fotogramma fermo
+  let visibile = true;
+  function regia() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    if (rm.matches) {
+      mira.rotation.set(0, 0, 0);
+      giro = 0;
+      uniforms.uVisibile.value = oggetto.children.length ? 1 : 0;
+      disegna();
+    } else if (visibile) {
+      prima = performance.now();
+      raf = requestAnimationFrame(passo);
+    }
+  }
+
+  // ------------------------------------------------------------ avvio
+
+  new ResizeObserver(misura).observe(el);
+  new IntersectionObserver(([e]) => { visibile = e.isIntersecting; regia(); }).observe(el);
+  rm.addEventListener('change', regia);
+  window.addEventListener('pointermove', e => {
+    punta.x = e.clientX / window.innerWidth * 2 - 1;
+    punta.y = e.clientY / window.innerHeight * 2 - 1;
+  });
+
+  // da fermo nessuno ridisegna: ci pensa il cambio di tema
+  const ridisegna = () => { if (!raf) disegna(); };
+  new MutationObserver(ridisegna).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ridisegna);
+
+  misura();
+  el.classList.add('is-ready'); // il CSS nasconde la lista, non prima
+
+  // il canvas non aspetta i font: quando arriva quello giusto si riscrive
+  document.fonts.load(`${css.fontWeight} ${css.fontSize} ${css.fontFamily}`, names.join(' ')).then(misura);
+
+  new GLTFLoader().load(source, ({ scene }) => {
+    const box = new THREE.Box3().setFromObject(scene);
+    const lato = box.getSize(new THREE.Vector3());
+    const centro = box.getCenter(new THREE.Vector3());
+    // centrato, e grande 1 qualunque sia l'unità di misura del file
+    const s = 1 / Math.max(lato.x, lato.y, lato.z);
+    scene.position.sub(centro).multiplyScalar(s);
+    scene.scale.multiplyScalar(s);
+    scene.traverse(o => { if (o.isMesh) o.material = matVetro; });
+    oggetto.add(scene);
+    largo = Math.hypot(lato.x, lato.z) * s; // la diagonale: ci sta anche girando
+    misura();
+    regia();
+  }, undefined, e => console.error('[QPC] oggetto 3D non caricato:', source, e));
+
+  el.qpcGlassMarquee = {
+    set(nuove) {
+      Object.assign(opts, nuove, { rotation: { ...opts.rotation, ...nuove.rotation } });
+      ridisegna();
+    },
+  };
+
+  return el;
+}
+
+;// ./src/js/modules/info.js
+/**
+ * Info — icona in alto a destra che apre una modale con il link al repo.
+ *
+ * Markup atteso:
+ *   <div class="qpc-info">
+ *     <button class="qpc-info__toggle">…</button>
+ *     <dialog class="qpc-info__modal">…</dialog>
+ *   </div>
+ *
+ * La modale è un <dialog> nativo: Esc e il tasto × la chiudono da soli.
+ */
+function initInfo() {
+  mos('.qpc-info', root => {
+    mos('.qpc-info__modal', modal => {
+      mos('.qpc-info__toggle', toggle => toggle.addEventListener('click', () => modal.showModal()), root);
+
+      // click sul fondo, fuori dal riquadro: chiude
+      modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
+
+      // con la modale aperta tastiera e rotella restano alla modale
+      ['keydown', 'wheel'].forEach(type => modal.addEventListener(type, e => e.stopPropagation()));
+    }, root);
+  });
+}
+
+;// ./src/js/modules/tema.js
+/**
+ * Tema — switch sole/luna che passa dal tema chiaro allo scuro.
+ *
+ * Markup atteso:
+ *   <button class="qpc-tema" type="button" role="switch">…</button>
+ *
+ * Senza scelta segue il sistema (prefers-color-scheme). La scelta si scrive
+ * in data-theme su <html> e si ricorda nel browser: se lo storage non c'è
+ * (navigazione privata, anteprime) lo switch funziona lo stesso.
+ */
+const KEY = 'qpc-tema';
+
+function initTema() {
+  const html = document.documentElement;
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+
+  const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  const save = v => { try { localStorage.setItem(KEY, v); } catch { /* niente storage */ } };
+  const isDark = () => (html.dataset.theme || (system.matches ? 'dark' : 'light')) === 'dark';
+
+  // aggiorna stato e etichetta di ogni switch della pagina
+  function paint() {
+    const dark = isDark();
+    mos('.qpc-tema', button => {
+      button.setAttribute('aria-checked', String(dark));
+      button.setAttribute('aria-label', dark ? 'Passa al tema chiaro' : 'Passa al tema scuro');
+    });
+  }
+
+  const saved = read();
+  if (saved === 'dark' || saved === 'light') html.dataset.theme = saved;
+
+  mos('.qpc-tema', button => button.addEventListener('click', () => {
+    html.dataset.theme = isDark() ? 'light' : 'dark';
+    save(html.dataset.theme);
+    paint();
+  }));
+
+  system.addEventListener('change', paint);
+  paint();
+}
+
+;// ./src/js/app.js
+/**
+ * QPC Glass Marquee — entry point
+ */
+
+
+
+
+/**
+ * API pubblica
+ *
+ * @example
+ * QPC.glassMarquee({ source: 'modelli/cavallo.glb', rotation: { y: -25 } });
+ */
+window.QPC = { glassMarquee: createGlassMarquee };
+
+/**
+ * Funzione helper globale per il DOM
+ * Permette iterazione facile sugli elementi DOM
+ *
+ * @param {string|Element} selectorOrElement - Selettore CSS o elemento DOM
+ * @param {Function} callback - Funzione da eseguire su ogni elemento (riceve el, index)
+ * @param {Element} [context=document] - Contesto in cui cercare (opzionale)
+ *
+ * @example
+ * mos('.my-class', el => el.classList.add('active'));
+ * mos('.my-class', (el, index) => console.log(index, el));
+ * mos('.child', el => console.log(el), parentElement);
+ */
+window.mos = function (selectorOrElement, callback, context = document) {
+  let elements = [];
+
+  if (typeof selectorOrElement === 'string') {
+    elements = context.querySelectorAll(selectorOrElement);
+  } else if (selectorOrElement instanceof Element || selectorOrElement === document) {
+    elements = [selectorOrElement];
+  } else {
+    return;
+  }
+
+  if (typeof callback !== 'function') {
+    return;
+  }
+
+  elements.forEach((el, index) => callback(el, index));
+};
+
+/**
+ * DOM Ready handler
+ */
+document.addEventListener('DOMContentLoaded', () => {
+
+  /**
+   * Initialize multiple functions sequentially
+   * @param {Function[]} functions - Array of functions to execute
+   */
+  function initCode(functions) {
+    functions.forEach(fn => {
+      try { fn(); } catch (e) { console.warn('[QPC] Init error in', fn.name || 'anonymous', e); }
+    });
+  }
+
+  initCode([initInfo, initTema]);
+});
+
+/******/ })()
+;
+</script>
 </body>
-
 </html>
