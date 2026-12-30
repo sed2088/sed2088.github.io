@@ -1,0 +1,2380 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Radio Online by sed2088</title>
+    <style>
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
+
+:root {
+  --canvas-bg: #f3f0f4;
+  --radio-blue: #0a2ff5;
+  --radio-btn: #0342ff;
+  --radio-needle: #ef233c;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  width: 100%;
+  background-color: var(--canvas-bg);
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+input {
+  user-select: text;
+}
+
+.dial-mask {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 6%,
+    #000 13%,
+    #000 87%,
+    rgba(0, 0, 0, 0.85) 94%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 6%,
+    #000 13%,
+    #000 87%,
+    rgba(0, 0, 0, 0.85) 94%,
+    transparent 100%
+  );
+}
+
+/* Minimal, subtle rhythmic head-nod matching the reference */
+@keyframes subtleHeadNod {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(0.85px) rotate(-0.9deg);
+  }
+  50% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  75% {
+    transform: translateY(0.85px) rotate(0.9deg);
+  }
+}
+
+.listener-head-playing {
+  transform-box: view-box;
+  transform-origin: 13px 18px;
+  animation: subtleHeadNod 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.listener-head-idle {
+  transform-box: view-box;
+  transform-origin: 13px 18px;
+  transform: translateY(0px) rotate(0deg);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes needlePulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.52;
+  }
+}
+
+.needle-glow-active {
+  animation: needlePulse 1.8s ease-in-out infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+
+    /* iOS-inspired, understated liquid-glass creator link */
+    .creator-glass {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 82px;
+      min-height: 34px;
+      padding: 7px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      border-radius: 999px;
+      color: rgba(48, 43, 52, 0.66);
+      background: rgba(242, 240, 245, 0.38);
+      box-shadow: 0 2px 10px rgba(35, 30, 42, 0.045),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.58),
+                  inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+      -webkit-backdrop-filter: blur(22px) saturate(155%);
+      backdrop-filter: blur(22px) saturate(155%);
+      font: 600 11px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      letter-spacing: 0.015em;
+      text-decoration: none;
+      opacity: 0.76;
+      transition: opacity 180ms ease, background 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .creator-glass:hover,
+    .creator-glass:focus-visible {
+      opacity: 0.96;
+      background: rgba(247, 245, 249, 0.52);
+      box-shadow: 0 4px 14px rgba(35, 30, 42, 0.065),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.72);
+      outline: none;
+    }
+    .creator-glass:active {
+      transform: translateX(-50%) scale(0.96);
+    }
+    .creator-glass:focus-visible {
+      outline: 2px solid rgba(75, 67, 82, 0.30);
+      outline-offset: 3px;
+    }
+    @media (max-width: 480px) {
+      .creator-glass {
+        min-height: 33px;
+        padding: 7px 15px;
+        bottom: max(12px, env(safe-area-inset-bottom));
+      }
+    }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+import "https://esm.sh/@tailwindcss/browser@4";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo } from
+"https://esm.sh/react@19";
+import { createRoot } from "https://esm.sh/react-dom@19/client";
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  animate } from
+"https://esm.sh/motion@12/react?deps=react@19,react-dom@19";
+
+const MIN_FREQ = 87.0;
+const MAX_FREQ = 108.0;
+const PX_PER_MHZ = 104;
+
+const RADIO_MIRRORS = [
+"https://all.api.radio-browser.info",
+"https://de1.api.radio-browser.info",
+"https://fi1.api.radio-browser.info"];
+
+
+const PRESET_CITIES = [
+{
+  id: "near-me",
+  name: "Near Me",
+  code: "GPS",
+  label: "Near Me",
+  city: "",
+  countryCode: "",
+  isAuto: true
+},
+{
+  id: "london",
+  name: "London",
+  code: "UK",
+  label: "London, UK",
+  city: "London",
+  countryCode: "GB"
+},
+{
+  id: "tokyo",
+  name: "Tokyo",
+  code: "JP",
+  label: "Tokyo, JP",
+  city: "Tokyo",
+  countryCode: "JP"
+},
+{
+  id: "new-york",
+  name: "New York",
+  code: "US",
+  label: "New York, US",
+  city: "New York",
+  countryCode: "US"
+},
+{
+  id: "paris",
+  name: "Paris",
+  code: "FR",
+  label: "Paris, FR",
+  city: "Paris",
+  countryCode: "FR"
+},
+{
+  id: "berlin",
+  name: "Berlin",
+  code: "DE",
+  label: "Berlin, DE",
+  city: "Berlin",
+  countryCode: "DE"
+},
+{
+  id: "seoul",
+  name: "Seoul",
+  code: "KR",
+  label: "Seoul, KR",
+  city: "Seoul",
+  countryCode: "KR"
+},
+{
+  id: "mumbai",
+  name: "Mumbai",
+  code: "IN",
+  label: "Mumbai, IN",
+  city: "Mumbai",
+  countryCode: "IN"
+}];
+
+
+const INITIAL_FALLBACK_STATIONS = [
+{
+  id: "fallback-1",
+  name: "Fresh FM Radio",
+  location: "London, UK",
+  freq: 88.5,
+  url: "https://ice1.somafm.com/groovesalad-128-mp3",
+  favicon: ""
+},
+{
+  id: "fallback-2",
+  name: "Kiss FM",
+  location: "London, UK",
+  freq: 90.0,
+  url: "https://ice1.somafm.com/indiepop-128-mp3",
+  favicon: ""
+},
+{
+  id: "fallback-3",
+  name: "Classic Rock",
+  location: "London, UK",
+  freq: 91.3,
+  url: "https://ice1.somafm.com/seventies-128-mp3",
+  favicon: ""
+},
+{
+  id: "fallback-4",
+  name: "Lofi Chill",
+  location: "London, UK",
+  freq: 93.4,
+  url: "https://ice1.somafm.com/lush-128-mp3",
+  favicon: ""
+},
+{
+  id: "fallback-5",
+  name: "Jazz Groove",
+  location: "London, UK",
+  freq: 95.8,
+  url: "https://ice1.somafm.com/sonicuniverse-128-mp3",
+  favicon: ""
+}];
+
+
+// ---------------------------------------------------------------------------
+// MediaSession Fallback Artwork Generator (used only if favicon is unavailable)
+// ---------------------------------------------------------------------------
+function createPlayerFallbackArtwork(freq, name, location) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    ctx.fillStyle = "#0D36FF";
+    ctx.fillRect(0, 0, 512, 512);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 484, 304, 44);
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#8B8E98";
+    ctx.font = "500 26px Inter, sans-serif";
+    ctx.fillText((location || "Live FM").slice(0, 26), 256, 86);
+
+    const freqStr = freq.toFixed(1);
+    const fullStr = freq < 100 ? `0${freqStr}` : freqStr;
+    ctx.fillStyle = "#111216";
+    ctx.font = "500 104px Inter, sans-serif";
+    ctx.fillText(fullStr, 256, 202);
+
+    ctx.fillStyle = "#8B8E98";
+    ctx.font = "400 28px Inter, sans-serif";
+    ctx.fillText((name || "FM Radio").slice(0, 24), 256, 264);
+
+    for (let i = 0; i < 27; i++) {
+      const x = 14 + i * 18.5;
+      ctx.fillStyle = i % 5 === 0 ? "#E3ECFF" : "rgba(184,206,255,0.45)";
+      ctx.fillRect(x, 382, 4, i % 5 === 0 ? 28 : 20);
+    }
+
+    ctx.fillStyle = "#EF233C";
+    ctx.fillRect(253, 370, 6, 52);
+
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
+
+function verifyImageUrl(url, timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    if (!url || /\.(svg|ico)(\?|$)/i.test(url)) {
+      resolve(false);
+      return;
+    }
+    let settled = false;
+    const img = new Image();
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(false);
+      }
+    }, timeoutMs);
+
+    img.onload = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(img.naturalWidth > 0 && img.naturalHeight > 0);
+      }
+    };
+    img.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(false);
+      }
+    };
+    img.src = url;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Haptics + Analog FM Static Synthesizer (Web Audio API)
+// ---------------------------------------------------------------------------
+function useRadioAudioFX() {
+  const ctxRef = useRef(null);
+  const staticGainRef = useRef(null);
+  const staticStartedRef = useRef(false);
+
+  const ensureCtx = useCallback(() => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!ctxRef.current) ctxRef.current = new Ctx();
+      if (ctxRef.current.state === "suspended") {
+        ctxRef.current.resume().catch(() => {});
+      }
+      return ctxRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const ensureStaticNode = useCallback(() => {
+    const ctx = ensureCtx();
+    if (!ctx) return null;
+    if (staticStartedRef.current && staticGainRef.current)
+    return staticGainRef.current;
+    try {
+      const sampleRate = ctx.sampleRate;
+      const buffer = ctx.createBuffer(1, sampleRate * 2, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+
+      const bandpass = ctx.createBiquadFilter();
+      bandpass.type = "bandpass";
+      bandpass.frequency.value = 1350;
+      bandpass.Q.value = 0.85;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+
+      source.connect(bandpass);
+      bandpass.connect(gain);
+      gain.connect(ctx.destination);
+      source.start();
+
+      staticGainRef.current = gain;
+      staticStartedRef.current = true;
+      return gain;
+    } catch {
+      return null;
+    }
+  }, [ensureCtx]);
+
+  const setStaticLevel = useCallback(
+    (level, timeConstant = null) => {
+      const clamped = Math.max(0, Math.min(1, level));
+      if (clamped === 0 && !staticGainRef.current) return;
+      const gain = ensureStaticNode();
+      const ctx = ctxRef.current;
+      if (!gain || !ctx) return;
+      const target = clamped * 0.044;
+      const tc = timeConstant ?? (clamped === 0 ? 0.065 : 0.035);
+      gain.gain.cancelScheduledValues(ctx.currentTime);
+      gain.gain.setTargetAtTime(target, ctx.currentTime, tc);
+    },
+    [ensureStaticNode]
+  );
+
+  const pulse = useCallback(
+    (type = "tick") => {
+      try {
+        if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.vibrate === "function")
+        {
+          if (type === "tick") navigator.vibrate(4);else
+          if (type === "snap") navigator.vibrate([10, 18, 6]);else
+          navigator.vibrate(9);
+        }
+      } catch {}
+      if (type !== "tick" && type !== "snap") return;
+      const ctx = ensureCtx();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(
+          type === "snap" ? 680 : 1200,
+          ctx.currentTime
+        );
+        osc.frequency.exponentialRampToValueAtTime(
+          220,
+          ctx.currentTime + 0.018
+        );
+        gain.gain.setValueAtTime(
+          type === "snap" ? 0.022 : 0.01,
+          ctx.currentTime
+        );
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.02);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.022);
+      } catch {}
+    },
+    [ensureCtx]
+  );
+
+  useEffect(() => {
+    return () => {
+      try {
+        ctxRef.current?.close();
+      } catch {}
+    };
+  }, []);
+
+  return { pulse, setStaticLevel };
+}
+
+// ---------------------------------------------------------------------------
+// Geo & Radio Browser API Helpers
+// ---------------------------------------------------------------------------
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (v) => v * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+  Math.sin(dLat / 2) ** 2 +
+  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+async function detectUserLocation(signal) {
+  try {
+    const res = await fetch("https://get.geojs.io/v1/ip/geo.json", { signal });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.country_code) {
+        return {
+          city: data.city || data.region || "",
+          countryCode: data.country_code.toUpperCase(),
+          country: data.country || data.country_code,
+          lat: data.latitude ? parseFloat(data.latitude) : null,
+          lon: data.longitude ? parseFloat(data.longitude) : null
+        };
+      }
+    }
+  } catch {}
+  try {
+    const res = await fetch("https://ipwho.is/", { signal });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data?.country_code) {
+        return {
+          city: data.city || data.region || "",
+          countryCode: data.country_code.toUpperCase(),
+          country: data.country || data.country_code,
+          lat: typeof data.latitude === "number" ? data.latitude : null,
+          lon: typeof data.longitude === "number" ? data.longitude : null
+        };
+      }
+    }
+  } catch {}
+  const lang = (navigator.language || "en-GB").split("-");
+  const cc = (lang[1] || "GB").toUpperCase();
+  return { city: "", countryCode: cc, country: cc, lat: null, lon: null };
+}
+
+async function fetchRadioBrowser(path, signal) {
+  for (const base of RADIO_MIRRORS) {
+    try {
+      const res = await fetch(`${base}${path}`, {
+        signal,
+        headers: { Accept: "application/json" }
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json)) return json;
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+    }
+  }
+  return [];
+}
+
+function cleanStationName(raw) {
+  const cleaned = (raw || "FM Radio").
+  replace(/[\r\n\t]+/g, " ").
+  replace(/\s+/g, " ").
+  trim();
+  return cleaned.length > 24 ? `${cleaned.slice(0, 22).trim()}…` : cleaned;
+}
+
+function buildStationList(rawStations, targetLoc, overrideLabel = "") {
+  const seenUrls = new Set();
+  const seenNames = new Set();
+  const playable = rawStations.filter((st) => {
+    const streamUrl = (st.url_resolved || st.url || "").trim();
+    if (!streamUrl.startsWith("https://")) return false;
+    if (/\.m3u8(\?|$)/i.test(streamUrl)) return false;
+    if (seenUrls.has(streamUrl)) return false;
+    const normName = (st.name || "").trim().toLowerCase();
+    if (!normName || seenNames.has(normName)) return false;
+    seenUrls.add(streamUrl);
+    seenNames.add(normName);
+    return true;
+  });
+
+  if (playable.length === 0) return null;
+
+  const cityLower = (targetLoc?.city || "").toLowerCase();
+  const ranked = [...playable].sort((a, b) => {
+    const aHasGeo =
+    a.geo_lat != null && a.geo_long != null && targetLoc?.lat != null;
+    const bHasGeo =
+    b.geo_lat != null && b.geo_long != null && targetLoc?.lat != null;
+    if (aHasGeo && bHasGeo) {
+      const da = haversineKm(
+        targetLoc.lat,
+        targetLoc.lon,
+        a.geo_lat,
+        a.geo_long
+      );
+      const db = haversineKm(
+        targetLoc.lat,
+        targetLoc.lon,
+        b.geo_lat,
+        b.geo_long
+      );
+      if (Math.abs(da - db) > 35) return da - db;
+    } else if (aHasGeo !== bHasGeo) {
+      return aHasGeo ? -1 : 1;
+    }
+    if (cityLower) {
+      const aMatch = `${a.state || ""} ${a.name || ""}`.
+      toLowerCase().
+      includes(cityLower);
+      const bMatch = `${b.state || ""} ${b.name || ""}`.
+      toLowerCase().
+      includes(cityLower);
+      if (aMatch !== bMatch) return aMatch ? -1 : 1;
+    }
+    return (b.clickcount || 0) - (a.clickcount || 0);
+  });
+
+  const selected = ranked.slice(0, 14);
+  const usedFreqs = new Set();
+  const defaultSlots = [
+  88.5, 90.0, 91.3, 92.7, 94.1, 95.6, 97.1, 98.5, 100.1, 101.7, 103.3, 104.9,
+  106.3, 107.5];
+
+
+  const mapped = selected.map((st, idx) => {
+    let freq = null;
+    if (idx === 0) {
+      freq = 88.5;
+    } else {
+      const match = (st.name || "").match(/\b(8[7-9]|9\d|10[0-7])\.(\d)\b/);
+      if (match) {
+        const parsed = parseFloat(`${match[1]}.${match[2]}`);
+        if (parsed >= 87.5 && parsed <= 107.9 && !usedFreqs.has(parsed)) {
+          freq = parsed;
+        }
+      }
+      if (freq == null) {
+        freq =
+        defaultSlots.find((slot) => !usedFreqs.has(slot)) ??
+        Number((88.5 + idx * 1.4).toFixed(1));
+      }
+    }
+    usedFreqs.add(freq);
+
+    const locLabel =
+    overrideLabel || (
+    st.state && st.countrycode ?
+    `${st.state}, ${st.countrycode}` :
+    targetLoc?.city && st.countrycode === targetLoc.countryCode ?
+    `${targetLoc.city}, ${targetLoc.countryCode}` :
+    st.country || (
+    targetLoc?.city ?
+    `${targetLoc.city}, ${targetLoc.countryCode}` :
+    "Global FM"));
+
+    const safeFavicon =
+    typeof st.favicon === "string" && st.favicon.trim().startsWith("https://") ?
+    st.favicon.trim() :
+    "";
+
+    return {
+      id: st.stationuuid || `st-${idx}`,
+      name: cleanStationName(st.name),
+      location: locLabel.length > 24 ? `${locLabel.slice(0, 22)}…` : locLabel,
+      freq: Number(freq.toFixed(1)),
+      url: (st.url_resolved || st.url).trim(),
+      favicon: safeFavicon
+    };
+  });
+
+  const closestId = mapped[0]?.id;
+  mapped.sort((a, b) => a.freq - b.freq);
+  const startIndex = Math.max(
+    0,
+    mapped.findIndex((s) => s.id === closestId)
+  );
+  return { stations: mapped, startIndex };
+}
+
+// ---------------------------------------------------------------------------
+// Directional Soft-Masked Frequency Odometer Counter
+// Subtle motion blur (1.8px) + vertical feather mask so digits never clip hard
+// ---------------------------------------------------------------------------
+const digitVariants = {
+  enter: (dir) => ({
+    y: dir >= 0 ? 15 : -15,
+    opacity: 0,
+    scale: 0.96,
+    filter: "blur(1.8px)"
+  }),
+  center: {
+    y: 0,
+    opacity: 1,
+    scale: 1,
+    filter: "blur(0px)"
+  },
+  exit: (dir) => ({
+    y: dir >= 0 ? -15 : 15,
+    opacity: 0,
+    scale: 0.96,
+    filter: "blur(1.8px)"
+  })
+};
+
+function AnimatedFrequency({ value, isDragging }) {
+  const prevRef = useRef(value);
+  const dirRef = useRef(1);
+
+  if (value !== prevRef.current) {
+    dirRef.current = value > prevRef.current ? 1 : -1;
+    prevRef.current = value;
+  }
+
+  const direction = dirRef.current;
+  const padded = value < 100 ? `0${value.toFixed(1)}` : value.toFixed(1);
+  const chars = padded.split("");
+  const duration = isDragging ? 0.12 : 0.25;
+
+  return (/*#__PURE__*/
+    React.createElement("div", {
+      className: "digit-fade-mask flex items-center justify-center text-[49px] font-medium leading-none tracking-[-0.02em] tabular-nums select-none -my-[13px] px-2",
+      style: { height: "1.64em" },
+      "aria-live": "polite" },
+
+    chars.map((ch, idx) => {
+      const isLeadingZero = idx === 0 && value < 100 && ch === "0";
+      const isDot = ch === ".";
+
+      if (isDot) {
+        return (/*#__PURE__*/
+          React.createElement("span", {
+            key: "dot",
+            className: "inline-flex items-center justify-center text-[#111216]",
+            style: { width: "0.28em", height: "1.64em" } },
+          "."
+
+          ));
+
+      }
+
+      return (/*#__PURE__*/
+        React.createElement("span", {
+          key: `slot-${idx}`,
+          className: "relative inline-flex items-center justify-center",
+          style: { width: "0.59em", height: "1.64em" } }, /*#__PURE__*/
+
+        React.createElement(AnimatePresence, {
+          mode: "popLayout",
+          initial: false,
+          custom: direction }, /*#__PURE__*/
+
+        React.createElement(motion.span, {
+          key: `${idx}-${ch}`,
+          custom: direction,
+          variants: digitVariants,
+          initial: "enter",
+          animate: "center",
+          exit: "exit",
+          transition: {
+            duration,
+            ease: [0.22, 1, 0.36, 1]
+          },
+          className: `inline-block will-change-transform ${
+          isLeadingZero ? "text-[#C9CBD2]" : "text-[#111216]"}` },
+
+
+        ch
+        )
+        )
+        ));
+
+    })
+    ));
+
+}
+
+// ---------------------------------------------------------------------------
+// Hand-Crafted Crisp Pixel-Art Character (26x22 Grid, Zero Blur)
+// ---------------------------------------------------------------------------
+const PIXEL_PALETTE = {
+  K: "#141416",
+  W: "#FFFFFF",
+  G: "#D0D4DD",
+  D: "#2B2D35"
+};
+
+const HEAD_PIXELS_OPEN = [
+"........KKKKKKKKKK........",
+"......KKWWWWWWWWWWKK......",
+".....KWWKKKKKKKKKKWWK.....",
+"....KWKKKKKKKKKKKKKKWK....",
+"....KGKKKKKKKKKKKKKKGK....",
+"....K.KKKKKKKKKKKKKK.K....",
+"....K.KKKKWWKKWWKKKK.K....",
+"...KKKWWWWWKKWWWWWWKKK....",
+"..KWWWKWWWWWWWWWWWWKGGK...",
+"..KWKWKWWWWKWWWWKWWKGGK...",
+"..KKWWKWWWWKWWWWKWWKGGK...",
+"..KWWGKWWWWWWWWWWWWKGGK...",
+"..KWWGKWWWWWKWWWKWWKGGK...",
+"...KKKWWWWWWKKKKWWWWKK....",
+"......KWWWWWWWWWWWWK......",
+".......KGGGGGGGGGGK.......",
+"........KKKKKKKKKK........"];
+
+
+const HEAD_PIXELS_BLINK = [
+"........KKKKKKKKKK........",
+"......KKWWWWWWWWWWKK......",
+".....KWWKKKKKKKKKKWWK.....",
+"....KWKKKKKKKKKKKKKKWK....",
+"....KGKKKKKKKKKKKKKKGK....",
+"....K.KKKKKKKKKKKKKK.K....",
+"....K.KKKKWWKKWWKKKK.K....",
+"...KKKWWWWWKKWWWWWWKKK....",
+"..KWWWKWWWWWWWWWWWWKGGK...",
+"..KWKWKWWWWWWWWWWWWKGGK...",
+"..KKWWKWWWWKWWWWKWWKGGK...",
+"..KWWGKWWWWWWWWWWWWKGGK...",
+"..KWWGKWWWWWKWWWKWWKGGK...",
+"...KKKWWWWWWKKKKWWWWKK....",
+"......KWWWWWWWWWWWWK......",
+".......KGGGGGGGGGGK.......",
+"........KKKKKKKKKK........"];
+
+
+const BODY_PIXELS = [
+".........KGGGGGGK.........",
+".........KWWWWWWK.........",
+".......KKKWWWWWWKKK.......",
+"......KKKDKKKKKKDKKK......",
+".....KKKKKKKKKKKKKKKK....."];
+
+
+function parseBitmap(rows, yOffset = 0) {
+  const rects = [];
+  rows.forEach((row, rIdx) => {
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      const fill = PIXEL_PALETTE[ch];
+      if (fill) {
+        rects.push({
+          x: c,
+          y: rIdx + yOffset,
+          fill,
+          key: `${c}-${rIdx + yOffset}`
+        });
+      }
+    }
+  });
+  return rects;
+}
+
+const HEAD_RECTS_OPEN = parseBitmap(HEAD_PIXELS_OPEN, 0);
+const HEAD_RECTS_BLINK = parseBitmap(HEAD_PIXELS_BLINK, 0);
+const BODY_RECTS = parseBitmap(BODY_PIXELS, 17);
+
+function HeadphoneListener({ isAnimating }) {
+  const [isBlinking, setIsBlinking] = useState(false);
+
+  useEffect(() => {
+    let blinkTimeout;
+    const interval = setInterval(() => {
+      setIsBlinking(true);
+      blinkTimeout = setTimeout(() => setIsBlinking(false), 140);
+    }, 4200);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(blinkTimeout);
+    };
+  }, []);
+
+  const headRects = isBlinking ? HEAD_RECTS_BLINK : HEAD_RECTS_OPEN;
+
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      viewBox: "0 0 26 22",
+      width: "58",
+      height: "49",
+      shapeRendering: "crispEdges",
+      "aria-hidden": "true",
+      className: "block select-none pointer-events-none" }, /*#__PURE__*/
+
+    React.createElement("g", null,
+    BODY_RECTS.map((r) => /*#__PURE__*/
+    React.createElement("rect", {
+      key: r.key,
+      x: r.x,
+      y: r.y,
+      width: "1",
+      height: "1",
+      fill: r.fill }
+    )
+    )
+    ), /*#__PURE__*/
+    React.createElement("g", {
+      className: isAnimating ? "listener-head-playing" : "listener-head-idle" },
+
+    headRects.map((r) => /*#__PURE__*/
+    React.createElement("rect", {
+      key: r.key,
+      x: r.x,
+      y: r.y,
+      width: "1",
+      height: "1",
+      fill: r.fill }
+    )
+    )
+    )
+    ));
+
+}
+
+// ---------------------------------------------------------------------------
+// Icons
+// ---------------------------------------------------------------------------
+function PrevIcon() {
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      width: "18",
+      height: "18",
+      viewBox: "0 0 24 24",
+      fill: "currentColor",
+      "aria-hidden": "true" }, /*#__PURE__*/
+
+    React.createElement("rect", { x: "4.5", y: "5.5", width: "2.8", height: "13", rx: "0.9" }), /*#__PURE__*/
+    React.createElement("path", { d: "M18.5 6.4c0-.8-.9-1.3-1.6-.8l-8.2 5.6c-.6.4-.6 1.2 0 1.6l8.2 5.6c.7.5 1.6 0 1.6-.8V6.4z" })
+    ));
+
+}
+
+function NextIcon() {
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      width: "18",
+      height: "18",
+      viewBox: "0 0 24 24",
+      fill: "currentColor",
+      "aria-hidden": "true" }, /*#__PURE__*/
+
+    React.createElement("rect", { x: "16.7", y: "5.5", width: "2.8", height: "13", rx: "0.9" }), /*#__PURE__*/
+    React.createElement("path", { d: "M5.5 6.4c0-.8.9-1.3 1.6-.8l8.2 5.6c.6.4.6 1.2 0 1.6l-8.2 5.6c-.7.5-1.6 0-1.6-.8V6.4z" })
+    ));
+
+}
+
+function PauseIcon() {
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      width: "18",
+      height: "18",
+      viewBox: "0 0 24 24",
+      fill: "currentColor",
+      "aria-hidden": "true" }, /*#__PURE__*/
+
+    React.createElement("rect", { x: "6", y: "4.5", width: "4.4", height: "15", rx: "1" }), /*#__PURE__*/
+    React.createElement("rect", { x: "13.6", y: "4.5", width: "4.4", height: "15", rx: "1" })
+    ));
+
+}
+
+function PlayIcon() {
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      width: "18",
+      height: "18",
+      viewBox: "0 0 24 24",
+      fill: "currentColor",
+      "aria-hidden": "true" }, /*#__PURE__*/
+
+    React.createElement("path", { d: "M7.5 5.4c0-.85.94-1.36 1.65-.9l10.1 6.6c.65.42.65 1.38 0 1.8l-10.1 6.6c-.71.46-1.65-.05-1.65-.9V5.4z" })
+    ));
+
+}
+
+function SearchIcon() {
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      width: "13",
+      height: "13",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "2.3",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true" }, /*#__PURE__*/
+
+    React.createElement("circle", { cx: "11", cy: "11", r: "7.5" }), /*#__PURE__*/
+    React.createElement("path", { d: "M20 20l-3.8-3.8" })
+    ));
+
+}
+
+function CloseIcon() {
+  return (/*#__PURE__*/
+    React.createElement("svg", {
+      width: "13",
+      height: "13",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "2.4",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true" }, /*#__PURE__*/
+
+    React.createElement("path", { d: "M18 6L6 18M6 6l12 12" })
+    ));
+
+}
+
+// ---------------------------------------------------------------------------
+// Main Radio Player Component
+// ---------------------------------------------------------------------------
+function RadioPlayer({ initialStations = INITIAL_FALLBACK_STATIONS }) {
+  const [stations, setStations] = useState(initialStations);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [displayFreq, setDisplayFreq] = useState(initialStations[0].freq);
+  const [exactFreq, setExactFreq] = useState(initialStations[0].freq);
+  const [dialMotion, setDialMotion] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [audioStatus, setAudioStatus] = useState("idle");
+  const [statusNotice, setStatusNotice] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Location Picker State
+  const [isLocationOpen, setIsLocationOpen] = useState(false);
+  const [activeCityId, setActiveCityId] = useState("near-me");
+  const [cityQuery, setCityQuery] = useState("");
+  const [isLoadingCity, setIsLoadingCity] = useState(false);
+
+  // Dual Audio Decks for seamless crossfade
+  const decksRef = useRef([null, null]);
+  const activeDeckIdxRef = useRef(0);
+  const fadeRafsRef = useRef([null, null]);
+  const mediaReqIdRef = useRef(0);
+
+  const dialRef = useRef(null);
+  const detectedLocRef = useRef(null);
+  const fetchAbortRef = useRef(null);
+  const dragStateRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startFreq: initialStations[0].freq,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+    lastTick: Math.round(initialStations[0].freq * 10)
+  });
+
+  // Smooth dial-motion micro-interaction refs (zero idle CPU)
+  const isDraggingRef = useRef(false);
+  const lastDisplayFreqRef = useRef(initialStations[0].freq);
+  const lastFreqSampleRef = useRef({
+    v: initialStations[0].freq,
+    t: performance.now()
+  });
+  const targetMotionRef = useRef(0);
+  const currentMotionRef = useRef(0);
+  const motionRafRef = useRef(null);
+
+  const animControlsRef = useRef(null);
+  const playRequestIdRef = useRef(0);
+  const failedIdsRef = useRef(new Set());
+  const loadTimeoutRef = useRef(null);
+
+  const { pulse: haptics, setStaticLevel } = useRadioAudioFX();
+  const freqMotion = useMotionValue(initialStations[0].freq);
+  const currentStation = stations[currentIndex] || stations[0];
+
+  const ensureMotionLoop = useCallback(() => {
+    if (motionRafRef.current != null) return;
+    const step = (now) => {
+      const idleMs = now - lastFreqSampleRef.current.t;
+      if (isDraggingRef.current) {
+        if (idleMs > 65) {
+          targetMotionRef.current += (0.34 - targetMotionRef.current) * 0.16;
+        }
+      } else if (idleMs > 40) {
+        targetMotionRef.current *= 0.82;
+        if (targetMotionRef.current < 0.004) targetMotionRef.current = 0;
+      }
+
+      const lerpRate =
+      targetMotionRef.current > currentMotionRef.current ? 0.32 : 0.18;
+      currentMotionRef.current +=
+      (targetMotionRef.current - currentMotionRef.current) * lerpRate;
+
+      if (
+      !isDraggingRef.current &&
+      currentMotionRef.current < 0.004 &&
+      targetMotionRef.current < 0.004)
+      {
+        currentMotionRef.current = 0;
+        targetMotionRef.current = 0;
+        setDialMotion(0);
+        motionRafRef.current = null;
+        return;
+      }
+
+      setDialMotion(currentMotionRef.current);
+      motionRafRef.current = requestAnimationFrame(step);
+    };
+    motionRafRef.current = requestAnimationFrame(step);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (motionRafRef.current != null)
+      cancelAnimationFrame(motionRafRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const unsub = freqMotion.on("change", (v) => {
+      setExactFreq(v);
+      const rounded = Number(v.toFixed(1));
+      if (rounded !== lastDisplayFreqRef.current) {
+        lastDisplayFreqRef.current = rounded;
+        setDisplayFreq(rounded);
+      }
+
+      const now = performance.now();
+      const dt = Math.max(4, now - lastFreqSampleRef.current.t);
+      const delta = Math.abs(v - lastFreqSampleRef.current.v);
+      const speedMHzPerSec = delta / dt * 1000;
+      lastFreqSampleRef.current = { v, t: now };
+
+      if (delta > 0.0005) {
+        const boost = Math.min(
+          1,
+          isDraggingRef.current ?
+          0.45 + speedMHzPerSec * 0.14 :
+          speedMHzPerSec * 0.24
+        );
+        if (boost > targetMotionRef.current) {
+          targetMotionRef.current = boost;
+        }
+        ensureMotionLoop();
+      }
+    });
+    return () => unsub();
+  }, [ensureMotionLoop, freqMotion]);
+
+  // Sync Device Media Session: prefer station favicon, fallback to player UI artwork
+  const syncMediaSession = useCallback(async (station, playingNow) => {
+    if (
+    typeof navigator === "undefined" ||
+    !("mediaSession" in navigator) ||
+    !station)
+
+    return;
+    const reqId = ++mediaReqIdRef.current;
+
+    const applyMetadata = (artworkSrc, sizes = "256x256", type = undefined) => {
+      if (mediaReqIdRef.current !== reqId) return;
+      try {
+        const artEntry = type ?
+        { src: artworkSrc, sizes, type } :
+        { src: artworkSrc, sizes };
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: station.name,
+          artist: `${station.freq.toFixed(1)} FM · ${station.location}`,
+          album: "Live FM Radio",
+          artwork: artworkSrc ? [artEntry] : []
+        });
+        navigator.mediaSession.playbackState = playingNow ?
+        "playing" :
+        "paused";
+      } catch {}
+    };
+
+    const faviconOk = await verifyImageUrl(station.favicon);
+    if (mediaReqIdRef.current !== reqId) return;
+    if (faviconOk) {
+      applyMetadata(station.favicon, "256x256");
+    } else {
+      const fallbackArt = createPlayerFallbackArtwork(
+        station.freq,
+        station.name,
+        station.location
+      );
+      applyMetadata(fallbackArt, "512x512", "image/png");
+    }
+  }, []);
+
+  useEffect(() => {
+    syncMediaSession(currentStation, isPlaying && audioStatus === "playing");
+  }, [audioStatus, currentStation, isPlaying, syncMediaSession]);
+
+  // Smooth per-deck volume fader (rAF)
+  const fadeDeck = useCallback((deckIdx, targetVol, durationMs, onComplete) => {
+    const audio = decksRef.current[deckIdx];
+    if (!audio) return;
+    if (fadeRafsRef.current[deckIdx]) {
+      cancelAnimationFrame(fadeRafsRef.current[deckIdx]);
+      fadeRafsRef.current[deckIdx] = null;
+    }
+    const startVol = audio.volume;
+    const startTime = performance.now();
+    if (durationMs <= 0) {
+      audio.volume = Math.max(0, Math.min(1, targetVol));
+      onComplete?.();
+      return;
+    }
+    const tick = (now) => {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 2);
+      audio.volume = Math.max(
+        0,
+        Math.min(1, startVol + (targetVol - startVol) * eased)
+      );
+      if (t < 1) {
+        fadeRafsRef.current[deckIdx] = requestAnimationFrame(tick);
+      } else {
+        fadeRafsRef.current[deckIdx] = null;
+        onComplete?.();
+      }
+    };
+    fadeRafsRef.current[deckIdx] = requestAnimationFrame(tick);
+  }, []);
+
+  const stopDeckImmediately = useCallback((deckIdx) => {
+    if (fadeRafsRef.current[deckIdx]) {
+      cancelAnimationFrame(fadeRafsRef.current[deckIdx]);
+      fadeRafsRef.current[deckIdx] = null;
+    }
+    const audio = decksRef.current[deckIdx];
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }, []);
+
+  const animateDialTo = useCallback(
+    (targetFreq, immediate = false) => {
+      if (animControlsRef.current) animControlsRef.current.stop();
+      if (immediate) {
+        lastFreqSampleRef.current = { v: targetFreq, t: performance.now() };
+        freqMotion.set(targetFreq);
+        return;
+      }
+      animControlsRef.current = animate(freqMotion, targetFreq, {
+        type: "spring",
+        stiffness: 260,
+        damping: 28,
+        mass: 0.9
+      });
+    },
+    [freqMotion]
+  );
+
+  const clearLoadTimeout = useCallback(() => {
+    if (loadTimeoutRef.current) {
+      clearTimeout(loadTimeoutRef.current);
+      loadTimeoutRef.current = null;
+    }
+  }, []);
+
+  // Dual-Audio Crossfade + Static Bridge + Soft Fade-In
+  const startStream = useCallback(
+    (station, index, autoRetryCount = 0, stationListOverride = null) => {
+      const [deckA, deckB] = decksRef.current;
+      const list = stationListOverride || stations;
+      if (!deckA || !deckB || !station?.url) return;
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setIsPlaying(false);
+        setAudioStatus("offline");
+        setStatusNotice("Offline · Check connection");
+        setStaticLevel(0);
+        return;
+      }
+
+      const reqId = ++playRequestIdRef.current;
+      clearLoadTimeout();
+      setIsPlaying(true);
+      setAudioStatus("buffering");
+      setStatusNotice("");
+
+      const oldIdx = activeDeckIdxRef.current;
+      const newIdx = oldIdx === 0 ? 1 : 0;
+      const oldDeck = decksRef.current[oldIdx];
+      const newDeck = decksRef.current[newIdx];
+      const wasActivelyPlaying = oldDeck && !oldDeck.paused && oldDeck.src;
+
+      if (wasActivelyPlaying) {
+        fadeDeck(oldIdx, 0.26, 180);
+        setStaticLevel(0.48, 0.04);
+      } else {
+        setStaticLevel(0.32, 0.04);
+      }
+
+      stopDeckImmediately(newIdx);
+      newDeck.volume = 0;
+      newDeck.src = station.url;
+      newDeck.load();
+
+      const commitCrossfade = () => {
+        if (playRequestIdRef.current !== reqId) return;
+        clearLoadTimeout();
+        activeDeckIdxRef.current = newIdx;
+        setAudioStatus("playing");
+        setStatusNotice("");
+        syncMediaSession(station, true);
+        setStaticLevel(0, 0.09);
+        fadeDeck(newIdx, 1, 280);
+        if (wasActivelyPlaying) {
+          fadeDeck(oldIdx, 0, 260, () => {
+            if (activeDeckIdxRef.current !== oldIdx) {
+              stopDeckImmediately(oldIdx);
+            }
+          });
+        }
+      };
+
+      const handleFailover = (reason) => {
+        if (playRequestIdRef.current !== reqId) return;
+        clearLoadTimeout();
+        stopDeckImmediately(newIdx);
+        failedIdsRef.current.add(station.id);
+
+        if (autoRetryCount < Math.min(3, list.length - 1)) {
+          const nextIdx = (index + 1) % list.length;
+          const nextSt = list[nextIdx];
+          if (nextSt && !failedIdsRef.current.has(nextSt.id)) {
+            setStatusNotice("Switching to next signal…");
+            setCurrentIndex(nextIdx);
+            animateDialTo(nextSt.freq);
+            startStream(nextSt, nextIdx, autoRetryCount + 1, list);
+            return;
+          }
+        }
+        setStaticLevel(0);
+        stopDeckImmediately(oldIdx);
+        setIsPlaying(false);
+        setAudioStatus("error");
+        setStatusNotice(reason || "Signal unavailable · Try another");
+      };
+
+      const onNewPlaying = () => {
+        newDeck.removeEventListener("playing", onNewPlaying);
+        newDeck.removeEventListener("error", onNewError);
+        commitCrossfade();
+      };
+      const onNewError = () => {
+        newDeck.removeEventListener("playing", onNewPlaying);
+        newDeck.removeEventListener("error", onNewError);
+        if (newDeck.src) handleFailover("Stream unavailable");
+      };
+
+      newDeck.addEventListener("playing", onNewPlaying);
+      newDeck.addEventListener("error", onNewError);
+
+      loadTimeoutRef.current = setTimeout(() => {
+        newDeck.removeEventListener("playing", onNewPlaying);
+        newDeck.removeEventListener("error", onNewError);
+        if (playRequestIdRef.current === reqId && newDeck.paused) {
+          handleFailover("Stream timed out");
+        }
+      }, 8500);
+
+      newDeck.
+      play().
+      then(() => {
+        if (playRequestIdRef.current !== reqId) return;
+        if (!newDeck.paused && newDeck.readyState >= 3) {
+          newDeck.removeEventListener("playing", onNewPlaying);
+          newDeck.removeEventListener("error", onNewError);
+          commitCrossfade();
+        }
+      }).
+      catch((err) => {
+        newDeck.removeEventListener("playing", onNewPlaying);
+        newDeck.removeEventListener("error", onNewError);
+        if (playRequestIdRef.current !== reqId) return;
+        clearLoadTimeout();
+        setStaticLevel(0);
+        if (err?.name === "NotAllowedError") {
+          setIsPlaying(false);
+          setAudioStatus("idle");
+          setStatusNotice("");
+          return;
+        }
+        if (err?.name === "AbortError") return;
+        handleFailover("Stream unavailable");
+      });
+    },
+    [
+    animateDialTo,
+    clearLoadTimeout,
+    fadeDeck,
+    setStaticLevel,
+    stations,
+    stopDeckImmediately,
+    syncMediaSession]
+
+  );
+
+  // Initialize Dual Audio Decks
+  useEffect(() => {
+    const a = new Audio();
+    const b = new Audio();
+    a.preload = "none";
+    b.preload = "none";
+    decksRef.current = [a, b];
+
+    const attachActiveListeners = (deck, idx) => {
+      const onWaiting = () => {
+        if (activeDeckIdxRef.current === idx && !deck.paused) {
+          setAudioStatus("buffering");
+        }
+      };
+      const onPlaying = () => {
+        if (activeDeckIdxRef.current === idx) {
+          setAudioStatus("playing");
+          setStatusNotice("");
+        }
+      };
+      const onTimeUpdate = () => {
+        if (
+        activeDeckIdxRef.current === idx &&
+        !deck.paused &&
+        deck.currentTime > 0)
+        {
+          setAudioStatus((prev) => prev === "playing" ? prev : "playing");
+        }
+      };
+      deck.addEventListener("waiting", onWaiting);
+      deck.addEventListener("playing", onPlaying);
+      deck.addEventListener("timeupdate", onTimeUpdate);
+      return () => {
+        deck.removeEventListener("waiting", onWaiting);
+        deck.removeEventListener("playing", onPlaying);
+        deck.removeEventListener("timeupdate", onTimeUpdate);
+      };
+    };
+
+    const cleanA = attachActiveListeners(a, 0);
+    const cleanB = attachActiveListeners(b, 1);
+
+    return () => {
+      clearLoadTimeout();
+      cleanA();
+      cleanB();
+      stopDeckImmediately(0);
+      stopDeckImmediately(1);
+    };
+  }, [clearLoadTimeout, stopDeckImmediately]);
+
+  // Fetch stations for a location
+  const loadStationsForLocation = useCallback(
+    async ({
+      mode = "auto",
+      preset = null,
+      query = "",
+      shouldAutoPlay = false
+    }) => {
+      if (fetchAbortRef.current) fetchAbortRef.current.abort();
+      const controller = new AbortController();
+      fetchAbortRef.current = controller;
+
+      setIsLoadingCity(true);
+      setStatusNotice("Tuning local band…");
+
+      try {
+        let targetLoc = null;
+        let raw = [];
+        let overrideLabel = "";
+
+        if (mode === "auto") {
+          targetLoc =
+          detectedLocRef.current || (
+          await detectUserLocation(controller.signal));
+          detectedLocRef.current = targetLoc;
+          if (targetLoc?.countryCode) {
+            raw = await fetchRadioBrowser(
+              `/json/stations/search?countrycode=${encodeURIComponent(
+                targetLoc.countryCode
+              )}&hidebroken=true&order=clickcount&reverse=true&limit=40`,
+              controller.signal
+            );
+          }
+        } else if (mode === "preset" && preset) {
+          targetLoc = {
+            city: preset.city,
+            countryCode: preset.countryCode,
+            lat: null,
+            lon: null
+          };
+          overrideLabel = preset.label;
+          raw = await fetchRadioBrowser(
+            `/json/stations/search?countrycode=${encodeURIComponent(
+              preset.countryCode
+            )}&hidebroken=true&order=clickcount&reverse=true&limit=40`,
+            controller.signal
+          );
+        } else if (mode === "search" && query.trim()) {
+          const q = query.trim();
+          targetLoc = { city: q, countryCode: "", lat: null, lon: null };
+          overrideLabel = q.charAt(0).toUpperCase() + q.slice(1);
+          const [byCountry, byState, byName] = await Promise.all([
+          fetchRadioBrowser(
+            `/json/stations/search?country=${encodeURIComponent(
+              q
+            )}&hidebroken=true&order=clickcount&reverse=true&limit=25`,
+            controller.signal
+          ),
+          fetchRadioBrowser(
+            `/json/stations/search?state=${encodeURIComponent(
+              q
+            )}&hidebroken=true&order=clickcount&reverse=true&limit=25`,
+            controller.signal
+          ),
+          fetchRadioBrowser(
+            `/json/stations/search?name=${encodeURIComponent(
+              q
+            )}&hidebroken=true&order=clickcount&reverse=true&limit=20`,
+            controller.signal
+          )]
+          );
+          raw = [...byState, ...byCountry, ...byName];
+        }
+
+        if (raw.length < 6 && mode === "auto") {
+          const globalRaw = await fetchRadioBrowser(
+            `/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=30`,
+            controller.signal
+          );
+          raw = [...raw, ...globalRaw];
+        }
+
+        if (controller.signal.aborted) return;
+
+        const built = buildStationList(raw, targetLoc, overrideLabel);
+        if (built && built.stations.length > 0) {
+          failedIdsRef.current.clear();
+          setStations(built.stations);
+          setCurrentIndex(built.startIndex);
+          setStatusNotice("");
+          animateDialTo(
+            built.stations[built.startIndex].freq,
+            mode === "auto" && !shouldAutoPlay
+          );
+          if (shouldAutoPlay || isPlaying) {
+            startStream(
+              built.stations[built.startIndex],
+              built.startIndex,
+              0,
+              built.stations
+            );
+          }
+        } else {
+          setStatusNotice(`No stations found for "${query || preset?.label}"`);
+        }
+      } catch (err) {
+        if (err?.name !== "AbortError") setStatusNotice("");
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingCity(false);
+      }
+    },
+    [animateDialTo, isPlaying, startStream]
+  );
+
+  useEffect(() => {
+    const onOffline = () => {
+      stopDeckImmediately(0);
+      stopDeckImmediately(1);
+      setStaticLevel(0);
+      setIsPlaying(false);
+      setAudioStatus("offline");
+      setStatusNotice("Offline · Check connection");
+    };
+    const onOnline = () => {
+      setStatusNotice("");
+      setAudioStatus("idle");
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [setStaticLevel, stopDeckImmediately]);
+
+  useEffect(() => {
+    loadStationsForLocation({ mode: "auto", shouldAutoPlay: false });
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
+  }, []);
+
+  const handleTogglePlay = useCallback(() => {
+    haptics("button");
+    if (isPlaying) {
+      playRequestIdRef.current++;
+      clearLoadTimeout();
+      setStaticLevel(0);
+      setIsPlaying(false);
+      setAudioStatus("idle");
+      setStatusNotice("");
+      const activeIdx = activeDeckIdxRef.current;
+      const otherIdx = activeIdx === 0 ? 1 : 0;
+      stopDeckImmediately(otherIdx);
+      fadeDeck(activeIdx, 0, 120, () => {
+        decksRef.current[activeIdx]?.pause();
+      });
+    } else {
+      startStream(currentStation, currentIndex, 0);
+    }
+  }, [
+  clearLoadTimeout,
+  currentIndex,
+  currentStation,
+  fadeDeck,
+  haptics,
+  isPlaying,
+  setStaticLevel,
+  startStream,
+  stopDeckImmediately]
+  );
+
+  const stepStation = useCallback(
+    (delta) => {
+      haptics("button");
+      const nextIdx =
+      (currentIndex + delta + stations.length) % stations.length;
+      const nextStation = stations[nextIdx];
+      setCurrentIndex(nextIdx);
+      setStatusNotice("");
+      animateDialTo(nextStation.freq);
+      if (isPlaying) {
+        startStream(nextStation, nextIdx, 0);
+      }
+    },
+    [animateDialTo, currentIndex, haptics, isPlaying, startStream, stations]
+  );
+
+  // Hardware / Lock-Screen Media Action Handlers
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator))
+    return;
+    const ms = navigator.mediaSession;
+    const setHandler = (action, fn) => {
+      try {
+        ms.setActionHandler(action, fn);
+      } catch {}
+    };
+
+    setHandler("play", () => {
+      if (!isPlaying) startStream(currentStation, currentIndex, 0);
+    });
+    setHandler("pause", () => {
+      if (isPlaying) handleTogglePlay();
+    });
+    setHandler("stop", () => {
+      if (isPlaying) handleTogglePlay();
+    });
+    setHandler("previoustrack", () => stepStation(-1));
+    setHandler("nexttrack", () => stepStation(1));
+
+    return () => {
+      ["play", "pause", "stop", "previoustrack", "nexttrack"].forEach((a) =>
+      setHandler(a, null)
+      );
+    };
+  }, [
+  currentIndex,
+  currentStation,
+  handleTogglePlay,
+  isPlaying,
+  startStream,
+  stepStation]
+  );
+
+  // Location Picker Handlers
+  const filteredPresets = useMemo(() => {
+    const q = cityQuery.trim().toLowerCase();
+    if (!q) return PRESET_CITIES;
+    return PRESET_CITIES.filter(
+      (p) =>
+      p.name.toLowerCase().includes(q) ||
+      p.code.toLowerCase().includes(q) ||
+      p.label.toLowerCase().includes(q)
+    );
+  }, [cityQuery]);
+
+  const handleSelectPreset = useCallback(
+    (preset) => {
+      haptics("button");
+      setActiveCityId(preset.id);
+      setCityQuery("");
+      setIsLocationOpen(false);
+      if (preset.isAuto) {
+        loadStationsForLocation({ mode: "auto", shouldAutoPlay: isPlaying });
+      } else {
+        loadStationsForLocation({
+          mode: "preset",
+          preset,
+          shouldAutoPlay: isPlaying
+        });
+      }
+    },
+    [haptics, isPlaying, loadStationsForLocation]
+  );
+
+  const handleCitySearchSubmit = useCallback(
+    (e) => {
+      e.preventDefault();
+      if (!cityQuery.trim()) return;
+      haptics("button");
+      setActiveCityId("custom");
+      setIsLocationOpen(false);
+      loadStationsForLocation({
+        mode: "search",
+        query: cityQuery.trim(),
+        shouldAutoPlay: isPlaying
+      });
+      setCityQuery("");
+    },
+    [cityQuery, haptics, isPlaying, loadStationsForLocation]
+  );
+
+  const handleKeyDown = useCallback(
+    (e) => {
+      if (isLocationOpen) {
+        if (e.key === "Escape") setIsLocationOpen(false);
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepStation(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepStation(1);
+      } else if (e.key === " " || e.key === "Enter") {
+        if (e.target === dialRef.current) {
+          e.preventDefault();
+          handleTogglePlay();
+        }
+      }
+    },
+    [handleTogglePlay, isLocationOpen, stepStation]
+  );
+
+  // Dial Drag / Swipe + Analog FM Static Crossfade
+  const updateStaticForFreq = useCallback(
+    (freq) => {
+      let minDist = Infinity;
+      for (let i = 0; i < stations.length; i++) {
+        const d = Math.abs(stations[i].freq - freq);
+        if (d < minDist) minDist = d;
+      }
+      const staticIntensity = Math.max(0, Math.min(1, (minDist - 0.12) / 0.33));
+      setStaticLevel(staticIntensity);
+      const activeDeck = decksRef.current[activeDeckIdxRef.current];
+      if (activeDeck && !activeDeck.paused) {
+        activeDeck.volume = Math.max(0.25, 1 - staticIntensity * 0.75);
+      }
+    },
+    [setStaticLevel, stations]
+  );
+
+  const handleDialPointerDown = useCallback(
+    (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (isLocationOpen) setIsLocationOpen(false);
+      if (animControlsRef.current) animControlsRef.current.stop();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const curFreq = freqMotion.get();
+      dragStateRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startFreq: curFreq,
+        lastX: e.clientX,
+        lastTime: performance.now(),
+        velocity: 0,
+        lastTick: Math.round(curFreq * 10)
+      };
+      isDraggingRef.current = true;
+      setIsDragging(true);
+      targetMotionRef.current = Math.max(targetMotionRef.current, 0.45);
+      ensureMotionLoop();
+    },
+    [ensureMotionLoop, freqMotion, isLocationOpen]
+  );
+
+  const handleDialPointerMove = useCallback(
+    (e) => {
+      const ds = dragStateRef.current;
+      if (!ds.active || ds.pointerId !== e.pointerId) return;
+      const now = performance.now();
+      const dt = Math.max(1, now - ds.lastTime);
+      const dx = e.clientX - ds.startX;
+      const rawFreq = ds.startFreq - dx / PX_PER_MHZ;
+      const clamped = Math.max(MIN_FREQ, Math.min(MAX_FREQ, rawFreq));
+
+      ds.velocity = (e.clientX - ds.lastX) / dt;
+      ds.lastX = e.clientX;
+      ds.lastTime = now;
+
+      freqMotion.set(clamped);
+      updateStaticForFreq(clamped);
+
+      const currentTick = Math.round(clamped * 10);
+      if (currentTick !== ds.lastTick) {
+        ds.lastTick = currentTick;
+        haptics("tick");
+      }
+    },
+    [freqMotion, haptics, updateStaticForFreq]
+  );
+
+  const finishDrag = useCallback(
+    (e) => {
+      const ds = dragStateRef.current;
+      if (!ds.active || ds.pointerId !== e.pointerId) return;
+      ds.active = false;
+      isDraggingRef.current = false;
+      setIsDragging(false);
+      ensureMotionLoop();
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {}
+
+      const projectedFreq = Math.max(
+        MIN_FREQ,
+        Math.min(MAX_FREQ, freqMotion.get() - ds.velocity * 140 / PX_PER_MHZ)
+      );
+      let nearestIdx = 0;
+      let minDist = Infinity;
+      stations.forEach((st, idx) => {
+        const dist = Math.abs(st.freq - projectedFreq);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestIdx = idx;
+        }
+      });
+
+      const targetStation = stations[nearestIdx];
+      haptics("snap");
+      animateDialTo(targetStation.freq);
+
+      if (nearestIdx !== currentIndex) {
+        setCurrentIndex(nearestIdx);
+        setStatusNotice("");
+        startStream(targetStation, nearestIdx, 0);
+      } else {
+        setStaticLevel(0);
+        const activeDeck = decksRef.current[activeDeckIdxRef.current];
+        if (activeDeck && !activeDeck.paused)
+        fadeDeck(activeDeckIdxRef.current, 1, 180);
+        if (!isPlaying && Math.abs(e.clientX - ds.startX) > 6) {
+          startStream(targetStation, nearestIdx, 0);
+        }
+      }
+    },
+    [
+    animateDialTo,
+    currentIndex,
+    ensureMotionLoop,
+    fadeDeck,
+    freqMotion,
+    haptics,
+    isPlaying,
+    setStaticLevel,
+    startStream,
+    stations]
+
+  );
+
+  const wheelTimeoutRef = useRef(null);
+  const handleDialWheel = useCallback(
+    (e) => {
+      e.preventDefault();
+      const delta =
+      Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const next = Math.max(
+        MIN_FREQ,
+        Math.min(MAX_FREQ, freqMotion.get() + delta / 450)
+      );
+      freqMotion.set(next);
+      updateStaticForFreq(next);
+
+      clearTimeout(wheelTimeoutRef.current);
+      wheelTimeoutRef.current = setTimeout(() => {
+        let nearestIdx = 0;
+        let minDist = Infinity;
+        stations.forEach((st, idx) => {
+          const dist = Math.abs(st.freq - freqMotion.get());
+          if (dist < minDist) {
+            minDist = dist;
+            nearestIdx = idx;
+          }
+        });
+        const target = stations[nearestIdx];
+        haptics("snap");
+        animateDialTo(target.freq);
+        if (nearestIdx !== currentIndex) {
+          setCurrentIndex(nearestIdx);
+          if (isPlaying) startStream(target, nearestIdx, 0);else
+          setStaticLevel(0);
+        } else {
+          setStaticLevel(0);
+          const activeDeck = decksRef.current[activeDeckIdxRef.current];
+          if (activeDeck && !activeDeck.paused)
+          fadeDeck(activeDeckIdxRef.current, 1, 180);
+        }
+      }, 150);
+    },
+    [
+    animateDialTo,
+    currentIndex,
+    fadeDeck,
+    freqMotion,
+    haptics,
+    isPlaying,
+    setStaticLevel,
+    startStream,
+    stations,
+    updateStaticForFreq]
+
+  );
+
+  const activeSubtitle = useMemo(() => {
+    if (statusNotice) return statusNotice;
+    if (isDragging) {
+      const match = stations.find(
+        (st) => Math.abs(st.freq - displayFreq) <= 0.25
+      );
+      return match ? match.name : "Tuning…";
+    }
+    if (audioStatus === "buffering") return `Tuning · ${currentStation.name}`;
+    return currentStation.name;
+  }, [
+  audioStatus,
+  currentStation.name,
+  displayFreq,
+  isDragging,
+  stations,
+  statusNotice]
+  );
+
+  const ticks = useMemo(() => {
+    const arr = [];
+    const total = Math.round((MAX_FREQ - MIN_FREQ) * 10);
+    for (let i = 0; i <= total; i++) {
+      const freq = Number((MIN_FREQ + i * 0.1).toFixed(1));
+      const isMajor = i % 10 === 0;
+      arr.push({ freq, isMajor, x: i * (PX_PER_MHZ / 10) });
+    }
+    return arr;
+  }, []);
+
+  const stationFreqSet = useMemo(
+    () => new Set(stations.map((s) => Math.round(s.freq * 10))),
+    [stations]
+  );
+
+  const rulerTranslateX = -(exactFreq - MIN_FREQ) * PX_PER_MHZ;
+  const isCharacterDancing =
+  isPlaying && audioStatus === "playing" && !isDragging;
+
+  return (/*#__PURE__*/
+    React.createElement("main", { className: "min-h-dvh w-full flex items-center justify-center p-5 bg-[#F3F3F5]" }, /*#__PURE__*/
+    React.createElement("section", {
+      "aria-label": "FM Radio Player",
+      onKeyDown: handleKeyDown,
+      className: "relative w-[min(88vw,312px)] max-w-[312px] rounded-[30px] bg-[#0D36FF] overflow-hidden" }, /*#__PURE__*/
+
+
+    React.createElement("div", { className: "p-[3px] pb-0" }, /*#__PURE__*/
+    React.createElement("div", { className: "relative overflow-hidden rounded-[27px] bg-white h-[190px]" }, /*#__PURE__*/
+    React.createElement(AnimatePresence, { mode: "wait", initial: false },
+    isLocationOpen ? /*#__PURE__*/
+    React.createElement(motion.div, {
+      key: "location-picker",
+      initial: { opacity: 0, y: 6 },
+      animate: { opacity: 1, y: 0 },
+      exit: { opacity: 0, y: -5 },
+      transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+      className: "flex h-full flex-col px-3.5 pt-3 pb-3" }, /*#__PURE__*/
+
+    React.createElement("form", {
+      onSubmit: handleCitySearchSubmit,
+      className: "flex items-center gap-2 rounded-[11px] bg-[#F5F5F7] px-2.5 py-[7px]" }, /*#__PURE__*/
+
+    React.createElement("span", { className: "text-[#9A9DA8] shrink-0" }, /*#__PURE__*/
+    React.createElement(SearchIcon, null)
+    ), /*#__PURE__*/
+    React.createElement("input", {
+      type: "text",
+      value: cityQuery,
+      onChange: (e) => setCityQuery(e.target.value),
+      placeholder: "City or country\u2026",
+      autoFocus: true,
+      className: "w-full bg-transparent text-[12px] font-medium text-[#111216] placeholder:text-[#9A9DA8] outline-none" }
+    ), /*#__PURE__*/
+    React.createElement("button", {
+      type: "button",
+      "aria-label": "Close location picker",
+      onClick: () => {
+        haptics("button");
+        setCityQuery("");
+        setIsLocationOpen(false);
+      },
+      className: "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#8B8E98] hover:bg-[#E7E7EC] hover:text-[#111216] transition-colors cursor-pointer" }, /*#__PURE__*/
+
+    React.createElement(CloseIcon, null)
+    )
+    ), /*#__PURE__*/
+
+    React.createElement("div", { className: "no-scrollbar mt-2.5 flex-1 overflow-y-auto" },
+    cityQuery.trim() && /*#__PURE__*/
+    React.createElement(motion.button, {
+      type: "button",
+      initial: { opacity: 0, y: 4 },
+      animate: { opacity: 1, y: 0 },
+      whileTap: { scale: 0.98 },
+      onClick: handleCitySearchSubmit,
+      className: "mb-1.5 flex w-full items-center justify-between rounded-[10px] bg-[#0D36FF] px-2.5 py-[7px] text-[11.5px] font-medium text-white cursor-pointer" }, /*#__PURE__*/
+
+    React.createElement("span", { className: "truncate" }, "Tune \u201C",
+    cityQuery.trim(), "\u201D"
+    ), /*#__PURE__*/
+    React.createElement("span", { className: "text-[10px] uppercase tracking-[0.04em] text-white/75 ml-2 shrink-0" }, "Enter \u21B5"
+
+    )
+    ), /*#__PURE__*/
+
+
+    React.createElement("div", { className: "grid grid-cols-2 gap-[6px]" },
+    filteredPresets.map((preset, idx) => {
+      const isSelected = activeCityId === preset.id;
+      return (/*#__PURE__*/
+        React.createElement(motion.button, {
+          key: preset.id,
+          type: "button",
+          initial: { opacity: 0, y: 7, scale: 0.97 },
+          animate: { opacity: 1, y: 0, scale: 1 },
+          transition: {
+            delay: 0.03 + idx * 0.028,
+            type: "spring",
+            stiffness: 420,
+            damping: 30
+          },
+          whileTap: { scale: 0.96 },
+          onClick: () => handleSelectPreset(preset),
+          className: `flex items-center justify-between rounded-[10px] border px-2.5 py-[6.5px] text-left transition-colors cursor-pointer ${
+          isSelected ?
+          "border-[#0D36FF] bg-[#0D36FF] text-white" :
+          "border-[#ECECF0] bg-[#FAFAFB] text-[#111216] hover:bg-[#F1F1F4]"}` }, /*#__PURE__*/
+
+
+        React.createElement("span", { className: "text-[11.5px] font-medium tracking-[-0.01em] truncate" },
+        preset.name
+        ),
+        preset.isAuto ? /*#__PURE__*/
+        React.createElement("span", {
+          className: `h-[6px] w-[6px] shrink-0 rounded-full ${
+          isSelected ? "bg-white" : "bg-[#0D36FF]"}` }
+
+        ) : /*#__PURE__*/
+
+        React.createElement("span", {
+          className: `text-[9.5px] font-semibold tracking-[0.04em] tabular-nums shrink-0 ${
+          isSelected ?
+          "text-white/75" :
+          "text-[#9A9DA8]"}` },
+
+
+        preset.code
+        )
+
+        ));
+
+    })
+    )
+    )
+    ) : /*#__PURE__*/
+
+    React.createElement(motion.div, {
+      key: "frequency-display",
+      initial: { opacity: 0, y: -5 },
+      animate: { opacity: 1, y: 0 },
+      exit: { opacity: 0, y: 6 },
+      transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+      className: "flex h-full flex-col items-center justify-between px-4 pt-[15px] pb-0" }, /*#__PURE__*/
+
+    React.createElement("div", { className: "h-[16px] flex items-center justify-center" }, /*#__PURE__*/
+    React.createElement("button", {
+      type: "button",
+      onClick: () => {
+        haptics("button");
+        setIsLocationOpen(true);
+      },
+      title: "Change city or country",
+      className: "inline-flex items-center text-[11.5px] font-medium tracking-[-0.01em] text-[#9A9DA8] hover:text-[#111216] transition-colors cursor-pointer focus-visible:outline-none focus-visible:text-[#0D36FF]" }, /*#__PURE__*/
+
+    React.createElement(AnimatePresence, { mode: "wait" }, /*#__PURE__*/
+    React.createElement(motion.span, {
+      key:
+      isLoadingCity ? "loading" : currentStation.location,
+
+      initial: { opacity: 0, y: 3 },
+      animate: { opacity: 1, y: 0 },
+      exit: { opacity: 0, y: -3 },
+      transition: {
+        duration: 0.18,
+        ease: [0.22, 1, 0.36, 1]
+      },
+      className: "truncate max-w-[220px]" },
+
+    isLoadingCity ?
+    "Locating…" :
+    currentStation.location
+    )
+    )
+    )
+    ), /*#__PURE__*/
+
+    React.createElement("div", { className: "flex flex-col items-center" }, /*#__PURE__*/
+    React.createElement(AnimatedFrequency, {
+      value: displayFreq,
+      isDragging: isDragging }
+    ), /*#__PURE__*/
+    React.createElement("div", { className: "mt-[4px] h-[16px] flex items-center justify-center" }, /*#__PURE__*/
+    React.createElement(AnimatePresence, { mode: "wait" }, /*#__PURE__*/
+    React.createElement(motion.p, {
+      key: activeSubtitle,
+      initial: { opacity: 0, y: 3 },
+      animate: { opacity: 1, y: 0 },
+      exit: { opacity: 0, y: -3 },
+      transition: {
+        duration: 0.16,
+        ease: [0.22, 1, 0.36, 1]
+      },
+      className: `text-[12px] font-normal tracking-[-0.01em] truncate max-w-[236px] ${
+      audioStatus === "error" || audioStatus === "offline" ?
+      "text-[#E11D48]" :
+      "text-[#9A9DA8]"}` },
+
+
+    activeSubtitle
+    )
+    )
+    )
+    ), /*#__PURE__*/
+
+    React.createElement("div", { className: "flex items-end justify-center leading-none" }, /*#__PURE__*/
+    React.createElement(HeadphoneListener, { isAnimating: isCharacterDancing })
+    )
+    )
+
+    )
+    )
+    ), /*#__PURE__*/
+
+
+    React.createElement("div", { className: "relative flex flex-col pt-[4px]" }, /*#__PURE__*/
+    React.createElement("div", {
+      ref: dialRef,
+      role: "slider",
+      tabIndex: 0,
+      "aria-label": "FM frequency tuner",
+      "aria-valuemin": MIN_FREQ,
+      "aria-valuemax": MAX_FREQ,
+      "aria-valuenow": displayFreq,
+      "aria-valuetext": `${displayFreq.toFixed(1)} MHz, ${currentStation.name}`,
+      onPointerDown: handleDialPointerDown,
+      onPointerMove: handleDialPointerMove,
+      onPointerUp: finishDrag,
+      onPointerCancel: finishDrag,
+      onWheel: handleDialWheel,
+      style: { touchAction: "none" },
+      className: `relative h-[56px] w-full overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/60 ${
+      isDragging ? "cursor-grabbing" : "cursor-grab"}` }, /*#__PURE__*/
+
+
+    React.createElement("div", { className: "relative h-full w-full pointer-events-none" }, /*#__PURE__*/
+    React.createElement("div", {
+      className: "absolute top-[4px] left-1/2 will-change-transform",
+      style: {
+        transform: `translate3d(${rulerTranslateX}px, 0, 0)`
+      } },
+
+    ticks.map((t) => {
+      const dist = Math.abs(t.freq - exactFreq);
+      const hasStation = stationFreqSet.has(
+        Math.round(t.freq * 10)
+      );
+      const baseHeight = t.isMajor ? 13 : hasStation ? 11 : 10;
+
+      // Smooth bell-curve expansion on bars adjacent to the red needle during motion
+      const proximity =
+      dist < 0.55 ?
+      Math.exp(-(dist * dist) / (2 * 0.21 * 0.21)) :
+      0;
+      const motionBoost = proximity * dialMotion;
+      const barHeight = baseHeight + motionBoost * 8.5;
+
+      const baseOpacity = t.isMajor ?
+      0.88 :
+      hasStation ?
+      0.65 :
+      0.44;
+      const barOpacity = Math.min(
+        1,
+        baseOpacity + motionBoost * 0.42
+      );
+      const isActiveMajor = t.isMajor && dist < 0.24;
+
+      return (/*#__PURE__*/
+        React.createElement("div", {
+          key: t.freq,
+          className: "absolute top-0 flex flex-col items-center",
+          style: {
+            left: `${t.x}px`,
+            transform: "translateX(-50%)"
+          } }, /*#__PURE__*/
+
+        React.createElement("div", { className: "h-[26px] flex items-center justify-center" }, /*#__PURE__*/
+        React.createElement("span", {
+          className: "block rounded-full bg-[#DCE7FF]",
+          style: {
+            width: t.isMajor ? "2px" : "1.75px",
+            height: `${barHeight.toFixed(2)}px`,
+            opacity: Number(barOpacity.toFixed(3))
+          } }
+        )
+        ),
+        t.isMajor && /*#__PURE__*/
+        React.createElement("span", {
+          className: `mt-[5px] text-[10.5px] tracking-[-0.01em] tabular-nums transition-colors duration-150 ${
+          isActiveMajor ?
+          "font-semibold text-white" :
+          "font-medium text-[#B6CCFF]/65"}` },
+
+
+        Math.round(t.freq)
+        )
+
+        ));
+
+    })
+    )
+    ), /*#__PURE__*/
+
+
+    React.createElement("div", {
+      "aria-hidden": "true",
+      className: "pointer-events-none absolute top-[4px] left-1/2 -translate-x-1/2 h-[26px] flex items-center justify-center" }, /*#__PURE__*/
+
+    React.createElement("div", {
+      className: `absolute w-[7px] h-[26px] rounded-full bg-[#EF233C]/35 blur-[1.5px] ${
+      isCharacterDancing ? "needle-glow-active" : ""}` }
+
+    ), /*#__PURE__*/
+    React.createElement("div", { className: "relative w-[3px] h-[26px] rounded-full bg-gradient-to-b from-[#FF3D57] via-[#EF233C] to-[#C8162E]" })
+    )
+    ), /*#__PURE__*/
+
+
+    React.createElement("div", { className: "px-[10px] pt-[6px] pb-[13px] flex items-center gap-[8px]" }, /*#__PURE__*/
+    React.createElement(motion.button, {
+      type: "button",
+      "aria-label": "Previous station",
+      onClick: () => stepStation(-1),
+      whileHover: { backgroundColor: "#2751FF" },
+      whileTap: { scale: 0.94, backgroundColor: "#143DF0" },
+      transition: { type: "spring", stiffness: 520, damping: 30 },
+      className: "flex h-[56px] w-[66px] shrink-0 items-center justify-center rounded-[20px] bg-[#1C46FF] text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" }, /*#__PURE__*/
+
+    React.createElement(PrevIcon, null)
+    ), /*#__PURE__*/
+
+    React.createElement(motion.button, {
+      type: "button",
+      "aria-label": isPlaying ? "Pause radio" : "Play radio",
+      "aria-pressed": isPlaying,
+      onClick: handleTogglePlay,
+      whileHover: { backgroundColor: "#2751FF" },
+      whileTap: { scale: 0.96, backgroundColor: "#143DF0" },
+      transition: { type: "spring", stiffness: 520, damping: 30 },
+      className: "relative flex h-[56px] flex-1 items-center justify-center rounded-[20px] bg-[#1C46FF] text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" }, /*#__PURE__*/
+
+    React.createElement(AnimatePresence, { mode: "wait", initial: false },
+    audioStatus === "buffering" ? /*#__PURE__*/
+    React.createElement(motion.span, {
+      key: "buffering",
+      initial: { opacity: 0, scale: 0.7 },
+      animate: { opacity: 1, scale: 1 },
+      exit: { opacity: 0, scale: 0.7 },
+      transition: { duration: 0.14 },
+      className: "h-5 w-5 rounded-full border-[2.5px] border-white/30 border-t-white animate-spin",
+      "aria-label": "Buffering stream" }
+    ) :
+    isPlaying ? /*#__PURE__*/
+    React.createElement(motion.span, {
+      key: "pause",
+      initial: { opacity: 0, scale: 0.7 },
+      animate: { opacity: 1, scale: 1 },
+      exit: { opacity: 0, scale: 0.7 },
+      transition: { duration: 0.14, ease: [0.22, 1, 0.36, 1] },
+      className: "flex items-center justify-center" }, /*#__PURE__*/
+
+    React.createElement(PauseIcon, null)
+    ) : /*#__PURE__*/
+
+    React.createElement(motion.span, {
+      key: "play",
+      initial: { opacity: 0, scale: 0.7 },
+      animate: { opacity: 1, scale: 1 },
+      exit: { opacity: 0, scale: 0.7 },
+      transition: { duration: 0.14, ease: [0.22, 1, 0.36, 1] },
+      className: "flex items-center justify-center translate-x-[1px]" }, /*#__PURE__*/
+
+    React.createElement(PlayIcon, null)
+    )
+
+    )
+    ), /*#__PURE__*/
+
+    React.createElement(motion.button, {
+      type: "button",
+      "aria-label": "Next station",
+      onClick: () => stepStation(1),
+      whileHover: { backgroundColor: "#2751FF" },
+      whileTap: { scale: 0.94, backgroundColor: "#143DF0" },
+      transition: { type: "spring", stiffness: 520, damping: 30 },
+      className: "flex h-[56px] w-[66px] shrink-0 items-center justify-center rounded-[20px] bg-[#1C46FF] text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" }, /*#__PURE__*/
+
+    React.createElement(NextIcon, null)
+    )
+    )
+    )
+    )
+    ));
+
+}
+
+const root = createRoot(document.getElementById("root"));
+root.render(/*#__PURE__*/React.createElement(RadioPlayer, null));
+    </script>
+    <a class="creator-glass" href="https://sed2088.github.io/" target="_blank" rel="noopener noreferrer" aria-label="Creator website">creator</a>
+  </body>
+</html>
