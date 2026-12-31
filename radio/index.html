@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Radio Online by sed2088</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+
+<meta name="theme-color" content="#0D36FF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radio">
+
+<link rel="apple-touch-icon" href="./icon-192.png">
     <style>
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
 
@@ -2376,5 +2384,14 @@ const root = createRoot(document.getElementById("root"));
 root.render(/*#__PURE__*/React.createElement(RadioPlayer, null));
     </script>
     <a class="creator-glass" href="https://sed2088.github.io/" target="_blank" rel="noopener noreferrer" aria-label="Creator website">creator</a>
+    <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", {
+      scope: "./"
+    }).catch(console.error);
+  });
+}
+</script>
   </body>
 </html>
