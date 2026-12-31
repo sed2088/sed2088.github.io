@@ -20,7 +20,7 @@
       "src": "./icon-512.png",
       "sizes": "514x514",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
